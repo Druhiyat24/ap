@@ -21,14 +21,9 @@ $sql = mysqli_query($conn2,"select DISTINCT ms.supplier supplier from memo_h a
 $row = mysqli_fetch_array($sql);
 $nama_supp = isset($row['supplier']) ? $row['supplier'] : '';
 
-$sql = mysqli_query($conn2,"select DISTINCT mb.supplier buyer from memo_h a
-    inner join mastersupplier ms on a.id_supplier = ms.id_supplier
-    inner join mastersupplier mb on a.id_buyer = mb.id_supplier
-    inner join memo_det mdet on mdet.id_h = a.id_h
-    inner join tbl_pv_memo_temp mtemp on mtemp.no_memo = a.nm_memo
-    where mdet.cancel = 'N' and mdet.nm_sub_ctg != 'VAT' and a.ditagihkan = 'Y' and mtemp.user = '$user' GROUP BY nm_memo order by a.id_h desc limit 1");
-$row = mysqli_fetch_array($sql);
-$ct_buyer = isset($row['buyer']) ? $row['buyer'] : '-';
+/* Satu aturan dgn form & endpoint simpannya - lihat pv_exim_ctb.php. */
+require_once __DIR__ . '/pv_exim_ctb.php';
+$ct_buyer = pv_exim_ctb($conn2, pv_exim_memo_dari_keranjang($conn2, $user));
 
 $sql = mysqli_query($conn2,"select sum(biaya) biaya from tbl_pv_memo_temp where user = '$user'");
 $row = mysqli_fetch_array($sql);

@@ -255,20 +255,13 @@
             <div class="col-md-3 mb-3" style="padding-top: 8px;">
             <label for="ct_buyer"><b>Charge To Buyer</b></label> 
             <input type="text" readonly style="font-size: 14px;" class="form-control" id="ct_buyer" name="ct_buyer" value="<?php 
-            $sql = mysqli_query($conn2,"select DISTINCT mb.supplier buyer from memo_h a
-          inner join mastersupplier ms on a.id_supplier = ms.id_supplier
-          inner join mastersupplier mb on a.id_buyer = mb.id_supplier
-                    inner join memo_det mdet on mdet.id_h = a.id_h
-                    inner join tbl_pv_memo_temp mtemp on mtemp.no_memo = a.nm_memo
-                    where mdet.cancel = 'N' and mdet.nm_sub_ctg != 'VAT' and a.ditagihkan = 'Y' and mtemp.user = '$user' GROUP BY nm_memo order by a.id_h desc limit 1");
-            $row = mysqli_fetch_array($sql);
-            $buyer = isset($row['buyer']) ? $row['buyer'] : null;           
-            if(!empty($buyer)) {
-                echo $buyer;
-            }
-            else{
-                echo '-';
-            }?>">           
+            /* Satu aturan dgn endpoint simpannya - lihat pv_exim_ctb.php.
+               Di layar CREATE sumbernya memang cuma keranjang memo, karena
+               dokumennya belum ada. Yang TERSIMPAN tetap dihitung ulang di
+               save_pv_exim.php dari memo yang benar-benar ikut, jadi sisa memo
+               di keranjang tidak bisa lagi menempel ke dokumen. */
+            require_once __DIR__ . '/pv_exim_ctb.php';
+            echo htmlspecialchars(pv_exim_ctb($conn2, pv_exim_memo_dari_keranjang($conn2, $user)));?>">           
             </div>
 
             

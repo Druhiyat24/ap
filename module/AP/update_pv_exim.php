@@ -10,6 +10,7 @@ ini_set('display_errors', 0);
 include '../../conn/conn.php';
 require_once __DIR__ . '/cc_pc_guard.php';
 require_once __DIR__ . '/pv_exim_cash_flow.php';
+require_once __DIR__ . '/pv_exim_ctb.php';
 ini_set('date.timezone', 'Asia/Jakarta');
 
 header('Content-Type: application/json');
@@ -36,7 +37,9 @@ $rat_pv = pv_esc($conn2, $_POST['rat_pv'] ?? '');
 $pv_date = pv_date_or($_POST['pv_date'] ?? '');
 $nama_supp = pv_esc($conn2, $_POST['nama_supp'] ?? '');
 $sup_doc = pv_esc($conn2, $_POST['sup_doc'] ?? '');
-$ctb = pv_esc($conn2, $_POST['ctb'] ?? '');
+/* Sama seperti di save_pv_exim.php: dihitung ulang dari memo yang
+   benar-benar masuk ke dokumen, bukan dari kotak readonly di layar. */
+$ctb = pv_esc($conn2, pv_exim_ctb($conn2, pv_exim_memo_dari_rows($rowsRaw)));
 $pay_date = pv_date_or($_POST['pay_date'] ?? '');
 $pay_mth = pv_esc($conn2, $_POST['pay_mth'] ?? '');
 $curr = pv_esc($conn2, $_POST['curr'] ?? '');

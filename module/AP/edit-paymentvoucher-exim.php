@@ -295,28 +295,31 @@ if ($no_pv === '' || !$pvHeader) {
             <div class="col-md-3 mb-3" style="padding-top: 8px;">
             <label for="ct_buyer"><b>Charge To Buyer</b></label> 
             <input type="text" readonly style="font-size: 14px;" class="form-control" id="ct_buyer" name="ct_buyer" value="<?php 
-            $sql = mysqli_query($conn2,"select DISTINCT mb.supplier buyer from memo_h a
-          inner join mastersupplier ms on a.id_supplier = ms.id_supplier
-          inner join mastersupplier mb on a.id_buyer = mb.id_supplier
-                    inner join memo_det mdet on mdet.id_h = a.id_h
-                    inner join tbl_pv_memo_temp mtemp on mtemp.no_memo = a.nm_memo
-                    where mdet.cancel = 'N' and mdet.nm_sub_ctg != 'VAT' and a.ditagihkan = 'Y' and mtemp.user = '$user' GROUP BY nm_memo order by a.id_h desc limit 1");
-            $row = mysqli_fetch_array($sql);
-            $buyer = isset($row['buyer']) ? $row['buyer'] : null;
-            /* Di halaman EDIT, nilai yang benar adalah yang TERSIMPAN di dokumen.
-               Query di atas menebak buyer dari tbl_pv_memo_temp milik user yang
-               sedang login - itu alur CREATE (pilih memo dulu). Saat halaman edit
-               dibuka, tabel sementara itu biasanya kosong, sehingga field readonly
-               ini tampil "-" dan tersimpan balik sebagai "-" (terbukti pada
-               PV/NAG/0926/00018, buyer TEEJAY hilang jadi "-" 2 Sep 2026).
+            /* Nilai yang benar di halaman EDIT adalah yang TERSIMPAN di dokumen -
+               termasuk kalau isinya "-", karena "-" itu jawaban yang SAH: memonya
+               tidak ditagihkan ke buyer (memo_h.ditagihkan = 'N').
+
+               Dulu di sini ada tebakan buyer dari tbl_pv_memo_temp, yaitu keranjang
+               memo milik user yang sedang LOGIN. Itu alur CREATE. Di halaman EDIT
+               keranjang itu berisi sisa pekerjaan LAIN, jadi tebakannya ngawur - dan
+               karena kotak ini readonly, pemakai tidak bisa menghapusnya, sehingga
+               ikut tersimpan begitu Save ditekan.
+               Terbukti pada PV/NAG/1126/00150 (30 Nov 2026): CTB "-" berubah jadi
+               "KANMAX ENTERPRISES LTD", buyer memo PV lain yang belum selesai.
+
+               Pemulihan untuk kasus sebaliknya tetap ada (PV/NAG/0926/00018, buyer
+               TEEJAY hilang jadi "-" 2 Sep 2026), tapi sumbernya diganti: memo milik
+               PV INI sendiri lewat tbl_pv.reff_doc, dan hanya yang ditagihkan = 'Y'.
+               Memo yang tidak ditagihkan tidak punya buyer yang ditagih, jadi
+               hasilnya memang tetap "-".
+
                Kalau pemakai memilih memo lagi, JS di bawah tetap menimpa nilai ini. */
             $ctbTersimpan = isset($pvHeader['ctb']) ? trim($pvHeader['ctb']) : '';
             if ($ctbTersimpan !== '' && $ctbTersimpan !== '-') {
                 echo htmlspecialchars($ctbTersimpan);
-            } elseif (!empty($buyer)) {
-                echo htmlspecialchars($buyer);
             } else {
-                echo '-';
+                require_once __DIR__ . '/pv_exim_ctb.php';
+                echo htmlspecialchars(pv_exim_ctb($conn2, pv_exim_memo_dari_pv($conn2, $no_pv)));
             }?>">           
             </div>
 
