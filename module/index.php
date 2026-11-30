@@ -209,6 +209,10 @@ if ($user == '') {
 <!-- Navbar & tema NDS -->
 <link href="css/app-navbar.css?v=<?php echo @filemtime(__DIR__ . '/css/app-navbar.css'); ?>" rel="stylesheet">
 <link href="css/app-tema.css?v=<?php echo @filemtime(__DIR__ . '/css/app-tema.css'); ?>" rel="stylesheet">
+<?php if (login_event() === 'natal') { ?>
+<!-- hiasan navbar edisi Desember (lihat tampilan.php) -->
+<link href="css/app-navbar-natal.css?v=<?php echo @filemtime(__DIR__ . '/css/app-navbar-natal.css'); ?>" rel="stylesheet">
+<?php } ?>
 <?php } ?>
 </head>
 

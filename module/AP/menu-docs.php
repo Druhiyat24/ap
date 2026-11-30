@@ -5116,6 +5116,33 @@ $menuGroups = [
                     ],
                 ],
             ],
+            'tampilan-edisi' => [
+                'title' => 'Tampilan &amp; Edisi Desember', 'icon' => 'fa-paint-brush', 'path' => 'tampilan.php',
+                'doc' => [
+                    'summary' => 'BUKAN menu — berkas saklar tampilan di akar aplikasi. Mengatur tampilan baru/lama, tema select2 &amp; interaksi, dan wajah halaman login: biasa atau edisi Natal sepanjang Desember.',
+                    'purpose' => 'Satu tempat untuk menyalakan/mematikan perubahan tampilan tanpa menyentuh menu, hak akses, maupun data. Dicatat di sini supaya pemakai berikutnya tahu di mana saklarnya saat edisi Desember perlu dimatikan atau dihidupkan.',
+                    'variants' => [
+                        ['title' => 'original', 'desc' => 'Halaman login &amp; navbar biasa — isinya di login_original.php.'],
+                        ['title' => 'natal', 'desc' => 'Edisi Desember — login_natal.php + hiasan navbar module/css/app-navbar-natal.css + gambar di images/natal/.'],
+                    ],
+                    'flow' => [
+                        ['title' => 'index.php tinggal penunjuk jalan', 'desc' => 'index.php tidak lagi memuat isi halaman login. Ia memanggil login_event(): hasil &#39;natal&#39; → include login_natal.php, &#39;original&#39; → include login_original.php.'],
+                        ['title' => 'login_event() memutuskan', 'desc' => 'Urutannya: (1) ?tampilan=natal / ?tampilan=original di alamat, kalau ada itu yang menang; (2) tetapan LOGIN_EVENT kalau nilainya &#39;natal&#39; atau &#39;original&#39;; (3) kalau LOGIN_EVENT = &#39;auto&#39;, ikut bulan.'],
+                        ['title' => 'Hiasan navbar menyusul', 'desc' => 'module/header.php &amp; module/index.php menambah app-navbar-natal.css HANYA kalau login_event() bernilai &#39;natal&#39;, jadi halaman dalam ikut berhias di Desember.'],
+                    ],
+                    'status_flow' => [],
+                    'tables_write' => [],
+                    'tables_read' => [],
+                    'notes' => [
+                        'LOGIN_EVENT = &#39;auto&#39; (nilai yang dipakai sekarang): edisi Natal MENYALA SENDIRI 1 Desember dan MATI SENDIRI 1 Januari — tidak perlu diingat-ingat tiap tahun.',
+                        'Bulannya dihitung memakai waktu Jakarta (Asia/Jakarta), bukan waktu bawaan server, supaya pergantiannya tepat tengah malam WIB. Sudah diuji 12 bulan sekaligus plus perbatasan 30 Nov 23:59, 1 Des 00:00, 31 Des 23:59, dan 1 Jan 00:00.',
+                        'Mau melihat edisi Natal di luar Desember: tambahkan ?tampilan=natal di alamat halaman mana pun, atau ubah LOGIN_EVENT jadi &#39;natal&#39;. Mau mematikan walaupun sedang Desember: ?tampilan=original atau LOGIN_EVENT = &#39;original&#39;.',
+                        '?tampilan= HANYA mengganti tampilan. Menu, hak akses, dan data sama sekali tidak ikut berubah — jadi aman dipakai siapa pun untuk melihat-lihat.',
+                        'ar_dev punya KEMBARANNYA: application/helpers/tampilan_helper.php memuat fungsi login_event() yang sama persis, dipasang lewat autoload helper &#39;tampilan&#39;, dengan views/auth/login_natal.php dan assets/nds/natal/. Perbaikan apa pun pada aturan bulan harus ditempel DUA kali, di ap_dev dan ar_dev.',
+                        'Disetujui pemakai 1 Des 2026 untuk ap_dev dan ar_dev sekaligus ("sudah approve baik ap_dev maupun ar_dev ... settingkan otomatis di bulan desember saja januari balik lagi ke semula").',
+                    ],
+                ],
+            ],
         ],
     ],
     'project' => [
