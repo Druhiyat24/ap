@@ -282,7 +282,7 @@ select * from total_bpjs_ks) a";
     LEFT  JOIN employee_atribut ea ON ea.enroll_id = t.enroll_id
     INNER JOIN b_master_cc      b  ON b.no_cc      = t.sub_dept_id
     WHERE CONCAT(t.periode_tahun,'-',LPAD(t.periode_bulan,2,'0')) = DATE_FORMAT('$tgl_hris','%Y-%m')
-      AND (ea.join_date IS NULL OR ea.join_date < DATE_FORMAT('$tgl_hris','%Y-%m-25'))
+      AND (ea.join_date IS NULL OR ea.join_date <= DATE_FORMAT('$tgl_hris','%Y-%m-25'))
     GROUP BY b.no_cc, b.id_pc
 ),
 beban AS (
