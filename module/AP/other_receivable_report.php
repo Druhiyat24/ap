@@ -515,17 +515,24 @@ $OR_FX_BPB = "'" . implode("','", $OR_FX_ARR) . "'";
                    --------------------------------------------------------- */
                 $eRetur = "(a.bpbno_int LIKE '%/RI/%' AND a.bpbdate >= '2026-10-01')";
 
-                /* Baris retur yang jatuh di SALDO AWAL (tanggalnya sebelum
-                   periode). Hanya baris ini yang pasangan RO-nya dipotong
-                   lewat saldo_awal - baris periode berjalan sudah ditangani
-                   dua kolom barunya, kalau ikut dipotong di sini RO-nya
-                   terhitung DUA KALI. */
+                /* RI sebelum periode (terbawa sbg saldo awal) & RI di periode
+                   ini. RI yang tanggalnya SESUDAH periode tetap dibaca (bagian
+                   ke-3 UNION) hanya untuk membawa RO-nya. */
                 $eReturAwal = "($eRetur AND a.bpbdate < '$start_date')";
+                $eReturIni = "($eRetur AND a.bpbdate BETWEEN '$start_date' AND '$end_date')";
 
-                /* RI yang terjadi DI periode ini - dibedakan dari yang cuma
-                   terbawa sbg saldo awal, supaya kolom returnya tidak terisi
-                   lagi di periode-periode berikutnya. */
-                $eReturIni = "($eRetur AND a.bpbdate >= '$start_date')";
+                /* RO masuk periode menurut TANGGAL RO SENDIRI, bukan tanggal
+                   RI pasangannya (30 Nov 2026). RO sebelum 1 Okt 2026
+                   dihitung 1 Okt supaya September ke belakang tidak berubah. */
+                $eTglRO = "GREATEST(ro.tgl_ro, '2026-10-01')";
+                $eROAwal = "($eRetur AND $eTglRO < '$start_date')";
+                $eROIni = "($eRetur AND $eTglRO BETWEEN '$start_date' AND '$end_date')";
+
+                /* Selisih kurs dibukukan saat pasangannya lengkap = tanggal
+                   yang lebih akhir dari RI & RO. */
+                $eTutup = "GREATEST(a.bpbdate, $eTglRO)";
+                $eTutupAwal = "($eRetur AND $eTutup < '$start_date')";
+                $eTutupIni = "($eRetur AND $eTutup BETWEEN '$start_date' AND '$end_date')";
 
                 /* Nilai RO pasangan dlm rupiah. Pengkursannya dikerjakan di
                    dalam sambungannya, pakai KURS TANGGAL RO SENDIRI. */
@@ -542,7 +549,11 @@ $OR_FX_BPB = "'" . implode("','", $OR_FX_ARR) . "'";
                    diam-diam ke forex. */
                 $eSelisih = "IF(ro.bppbno IS NULL, 0, ROUND($eNilaiRI - $eRO, 2))";
 
-                $sql = mysqli_query($conn2,"SELECT pono, bpbno_int, bpbdate, supplier, buyer,no_req, tgl_req, no_dn, tgl_dn, curr, COALESCE(nilai_asli,0) nilai_asli, COALESCE(rate_doc,1) rate_doc, IF($eRetur, COALESCE(ro.asli,0), 0) nilai_asli_ro, IF($eRetur, COALESCE(ro.rate_ro,0), 0) rate_ro, IF($eRetur, COALESCE(ro.no_ro,'-'), '-') no_ro, IF($eRetur, COALESCE(ro.tgl_ro,'-'), '-') tgl_ro, round(IF($eReturAwal, COALESCE(saldo_awal,0) - $eRO - $eSelisih, COALESCE(saldo_awal,0)) - COALESCE(ded_alk_bfr,0) - COALESCE(tot_gm_before,0),2) saldo_awal, IF($eRetur, 0, COALESCE(tambah,0)) tambah, IF($eReturIni, -$eRO, 0) tambah_retur, IF($eReturIni, COALESCE(tambah,0), 0) ded_retur, COALESCE(ded_alk,0) ded_alk, COALESCE(tot_gm,0) ded_gm, round(COALESCE(ded_fgl,0) + IF($eReturIni, $eSelisih, 0),2) ded_fgl, round(IF($eReturAwal, COALESCE(saldo_awal,0) - $eRO - $eSelisih, COALESCE(saldo_awal,0)) - COALESCE(ded_alk_bfr,0)  - COALESCE(tot_gm_before,0) - COALESCE(tot_gm,0) + IF($eRetur, 0, COALESCE(tambah,0)) + IF($eReturIni, -$eRO, 0) + IF($eReturIni, COALESCE(tambah,0), 0) - (COALESCE(ded_alk,0) + COALESCE(ded_fgl,0) + IF($eReturIni, $eSelisih, 0)),2) saldo_akhir from (select a.pono, a.bpbno_int, a.bpbdate, b.supplier, buyer, curr, round(if(a.curr = 'IDR', (sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100))), (round(sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100)),4) * rate)),2) saldo_awal, 0 tambah, round(sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100)),4) nilai_asli, MAX(a.bppbno) bppbno, MAX(rt.rate) rate_doc from bpb a 
+                /* Saldo awal: RI lalu - RO lalu - selisih kurs pasangan yang
+                   sudah lengkap sebelum periode. */
+                $eSaldoAwal = "COALESCE(saldo_awal,0) - IF($eROAwal, $eRO, 0) - IF($eTutupAwal, $eSelisih, 0)";
+
+                $sql = mysqli_query($conn2,"SELECT pono, bpbno_int, bpbdate, supplier, buyer,no_req, tgl_req, no_dn, tgl_dn, curr, COALESCE(nilai_asli,0) nilai_asli, COALESCE(rate_doc,1) rate_doc, IF($eRetur, COALESCE(ro.asli,0), 0) nilai_asli_ro, IF($eRetur, COALESCE(ro.rate_ro,0), 0) rate_ro, IF($eRetur, COALESCE(ro.no_ro,'-'), '-') no_ro, IF($eRetur, COALESCE(ro.tgl_ro,'-'), '-') tgl_ro, round($eSaldoAwal - COALESCE(ded_alk_bfr,0) - COALESCE(tot_gm_before,0),2) saldo_awal, IF($eRetur, 0, COALESCE(tambah,0)) tambah, IF($eROIni, -$eRO, 0) tambah_retur, IF($eReturIni, COALESCE(tambah,0), 0) ded_retur, COALESCE(ded_alk,0) ded_alk, COALESCE(tot_gm,0) ded_gm, round(COALESCE(ded_fgl,0) + IF($eTutupIni, $eSelisih, 0),2) ded_fgl, round($eSaldoAwal - COALESCE(ded_alk_bfr,0)  - COALESCE(tot_gm_before,0) - COALESCE(tot_gm,0) + IF($eRetur, 0, COALESCE(tambah,0)) + IF($eROIni, -$eRO, 0) + IF($eReturIni, COALESCE(tambah,0), 0) - (COALESCE(ded_alk,0) + COALESCE(ded_fgl,0) + IF($eTutupIni, $eSelisih, 0)),2) saldo_akhir, IF($eROAwal AND NOT $eReturAwal, 1, 0) ro_lalu, IF($eRetur AND a.bpbdate > '$end_date', 1, 0) ri_belum from (select a.pono, a.bpbno_int, a.bpbdate, b.supplier, buyer, curr, round(if(a.curr = 'IDR', (sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100))), (round(sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100)),4) * rate)),2) saldo_awal, 0 tambah, round(sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100)),4) nilai_asli, MAX(a.bppbno) bppbno, MAX(rt.rate) rate_doc from bpb a 
                     inner join mastersupplier b on b.id_supplier = a.id_supplier 
                     left join (select id_jo,kpno,styleno, b.supplier buyer from act_costing ac inner join so on ac.id=so.id_cost 
                         inner join jo_det jod on so.id=jod.id_so inner join mastersupplier b on b.id_supplier = ac.id_buyer  group by id_jo) c on c. id_jo = a.id_jo 
@@ -556,7 +567,16 @@ $OR_FX_BPB = "'" . implode("','", $OR_FX_ARR) . "'";
                         inner join jo_det jod on so.id=jod.id_so inner join mastersupplier b on b.id_supplier = ac.id_buyer  group by id_jo) c on c. id_jo = a.id_jo 
                                         INNER JOIN (select tanggal, rate from masterrate where v_codecurr = 'PAJAK' GROUP BY tanggal) rt on rt.tanggal = a.bpbdate
                     left join po_header ph on a.pono = ph.pono
-                    left join po_header_draft phd on phd.id = ph.id_draft where phd.tipe_com = 'Buyer' and bpbdate >= '2024-10-01' and a.bpbdate >= '$start_date' and a.bpbdate <= '$end_date' and a.cancel != 'Y' and a.confirm = 'Y' GROUP BY a.bpbno_int) a 
+                    left join po_header_draft phd on phd.id = ph.id_draft where phd.tipe_com = 'Buyer' and bpbdate >= '2024-10-01' and a.bpbdate >= '$start_date' and a.bpbdate <= '$end_date' and a.cancel != 'Y' and a.confirm = 'Y' GROUP BY a.bpbno_int
+                    UNION
+                    /* RI yang baru terjadi SESUDAH periode ini: nilainya 0 di sini, cuma membawa RO pasangannya (30 Nov 2026). */
+                    select a.pono, a.bpbno_int, a.bpbdate, b.supplier, buyer, curr, 0 saldo_awal, 0 tambah, 0 nilai_asli, MAX(a.bppbno) bppbno, MAX(rt.rate) rate_doc from bpb a
+                    inner join mastersupplier b on b.id_supplier = a.id_supplier
+                    left join (select id_jo,kpno,styleno, b.supplier buyer from act_costing ac inner join so on ac.id=so.id_cost
+                        inner join jo_det jod on so.id=jod.id_so inner join mastersupplier b on b.id_supplier = ac.id_buyer  group by id_jo) c on c. id_jo = a.id_jo
+                    INNER JOIN (select tanggal, rate from masterrate where v_codecurr = 'PAJAK' GROUP BY tanggal) rt on rt.tanggal = a.bpbdate
+                    left join po_header ph on a.pono = ph.pono
+                    left join po_header_draft phd on phd.id = ph.id_draft where phd.tipe_com = 'Buyer' and a.bpbno_int LIKE '%/RI/%' and a.bpbdate >= '2026-10-01' and a.bpbdate > '$end_date' and a.cancel != 'Y' and a.confirm = 'Y' GROUP BY a.bpbno_int) a 
                 LEFT JOIN
                 (select no_bpb,curr_alk,curr_bpb,sum(if(curr_alk = curr_bpb,total_alk,total_alk2)) ded_alk, sum(COALESCE(fgl_fix, if(curr_alk = 'IDR' and curr_bpb = 'IDR',0,(tot_dn - total_alk2)))) ded_fgl from (select no_bpb, curr_alk, curr_bpb, total_alk,total_alk2,tot_dn,fgl_fix from (SELECT DISTINCT g.no_alk,g.tgl_alk, c.nm_memo no_bpb, g.curr curr_alk, h.curr curr_bpb, g.rate, IF(h.curr != 'IDR',(c.value * rate),value) tot_dn,c.amount amount_dn,(c.amount * g.rate) total_alk2,if(f.amount > c.amount,IF(e.from_curr = 'USD',(c.value * rate),c.value),(f.amount * rate)) total_alk, f.amount amount, IF(c.nm_memo IN ($OR_FX_BPB), ROUND(IF(f.amount > c.amount, c.amount, f.amount) * (COALESCE((select mr.rate from masterrate mr where mr.v_codecurr = 'PAJAK' and mr.curr = h.curr and mr.tanggal = h.bpbdate limit 1), g.rate) - g.rate), 2), NULL) fgl_fix from (select id,no_dn,SUM(value) value, SUM(amount) amount,nm_memo from tbl_debitnote_det where nm_memo != '' and id_memo_det = '' GROUP BY no_dn,nm_memo) c INNER JOIN tbl_debitnote_h e on e.no_dn = c.no_dn INNER JOIN (select * from tbl_alokasi_detail where coa = '1.34.05') f on f.no_ref = e.no_dn INNER JOIN tbl_alokasi g on g.no_alk = f.no_alk INNER JOIN (select bpbno_int,curr,min(bpbdate) bpbdate from bpb a inner join po_header b on b.pono = a.pono INNER JOIN po_header_draft c on c.id = b.id_draft where c.tipe_com = 'Buyer' and bpbdate >= '2024-10-01' GROUP BY bpbno_int) h on h.bpbno_int = c.nm_memo where g.tgl_alk BETWEEN '$start_date' and '$end_date' and g.status != 'Cancel' and c.nm_memo is not null  order by c.nm_memo asc) a) a GROUP BY no_bpb) b on b.no_bpb = a.bpbno_int
                 LEFT JOIN
@@ -636,6 +656,10 @@ while($row2 = mysqli_fetch_array($sql)){
     $rate_doc = isset($row2['rate_doc']) ? $row2['rate_doc'] : 1;
     $nilai_asli_ro = isset($row2['nilai_asli_ro']) ? $row2['nilai_asli_ro'] : 0;
     $rate_ro = isset($row2['rate_ro']) ? $row2['rate_ro'] : 0;
+    /* RI-nya baru terjadi sesudah periode ini: baris ini cuma membawa RO-nya,
+       jadi kurs yang tampil & dipakai kurs RO. */
+    $ri_belum = !empty($row2['ri_belum']);
+    if ($ri_belum && $rate_ro > 0) { $rate_doc = $rate_ro; }
     $cr = isset($row2['curr']) ? $row2['curr'] : 'IDR';
 
     /* ---- nomor dokumen yang dipakai baris ini ----
@@ -647,8 +671,8 @@ while($row2 = mysqli_fetch_array($sql)){
     $ada_ro = (isset($row2['no_ro']) && $row2['no_ro'] != '-' && $row2['no_ro'] != '');
     $no_bpb_tampil  = $ada_ro ? $row2['no_ro']  : $row2['bpbno_int'];
     $tgl_bpb_tampil = $ada_ro ? $row2['tgl_ro'] : $row2['bpbdate'];
-    $no_ri_tampil   = $ada_ro ? $row2['bpbno_int'] : '-';
-    $tgl_ri_tampil  = $ada_ro ? $row2['bpbdate']   : '-';
+    $no_ri_tampil   = ($ada_ro && !$ri_belum) ? $row2['bpbno_int'] : '-';
+    $tgl_ri_tampil  = ($ada_ro && !$ri_belum) ? $row2['bpbdate']   : '-';
     $ded_alk = isset($row2['ded_alk']) ? $row2['ded_alk'] : 0;
     $ded_gm = isset($row2['ded_gm']) ? $row2['ded_gm'] : 0;
     $ded_fgl = isset($row2['ded_fgl']) ? $row2['ded_fgl'] : 0;
@@ -689,7 +713,9 @@ while($row2 = mysqli_fetch_array($sql)){
        jadi OCY x Rate selalu sama persis dgn Eqv IDR-nya.
        Forex selalu rupiah: isinya memang SELISIH kurs. */
     $kurs = ($rate_doc > 0) ? $rate_doc : 1;
-    $beg_ocy    = orOcy($cr, $kurs, $saldo_awal);
+    /* Saldo awal yang berasal dari RO periode lalu dibalik pakai kurs RO. */
+    $kurs_awal  = (!empty($row2['ro_lalu']) && $rate_ro > 0) ? $rate_ro : $kurs;
+    $beg_ocy    = orOcy($cr, $kurs_awal, $saldo_awal);
     $add_ocy    = ($tambah == 0) ? 0 : $nilai_asli;
     $addret_ocy = ($tambah_retur == 0) ? 0 : -$nilai_asli_ro;
     $dedret_ocy = ($ded_retur == 0) ? 0 : $nilai_asli;
