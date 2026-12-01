@@ -994,6 +994,13 @@ echo'</ul>
         $menu2 = isset($rs2['menu']) ? $rs2['menu'] :0;
         $id2 = isset($rs2['id']) ? $rs2['id'] :0;
 
+        /* Bank Reconciliation punya hak aksesnya SENDIRI (menurole id 158),
+           tidak lagi menumpang E - Statement. Polanya sama dgn baris di atas:
+           satu query per menu, dicocokkan PERSIS lewat ==, bukan strpos. */
+        $querysBR = mysqli_query($conn2,"select menurole.id as id from useraccess inner join menurole on menurole.menu = useraccess.menu where username = '$user' and useraccess.menu = 'Bank Reconciliation'");
+        $rsBR = mysqli_fetch_array($querysBR);
+        $idBR = isset($rsBR['id']) ? $rsBR['id'] : 0;
+
         /* Hak tiga butir Projection DIBACA DI SINI, sebelum menu digambar -
            dipakai memutuskan apakah pembungkus "Report" perlu muncul. Dulu
            query ini ada di bawah, waktu Projection masih sejajar dgn Report. */
@@ -1151,6 +1158,20 @@ echo'</ul>
           echo '<a href="../AP/e_statement.php" class="dropdown-item bg-dark text-white">
           <span class="fa fa-money fa-fw mr-3"></span>
           <span class="menu-collapsed">E-Statement</span>
+          </a>';
+
+      }
+
+      /* Bank Reconciliation - hak aksesnya SENDIRI (menurole id 158), dibaca
+         di $idBR. Dulu menu ini menumpang hak E - Statement supaya belum perlu
+         menyentuh basis data produksi; sejak 1 Des 2026 dipisah atas permintaan
+         pemakai, jadi aksesnya bisa diatur sendiri lewat menu User Role.
+         Kalau migrasi 158 belum dijalankan, butir ini TIDAK muncul untuk
+         siapa pun - menu lain tidak terpengaruh. */
+      if($idBR == '158'){
+          echo '<a href="../AP/bank_reconciliation.php" class="dropdown-item bg-dark text-white">
+          <span class="fa fa-balance-scale fa-fw mr-3"></span>
+          <span class="menu-collapsed">Bank Reconciliation</span>
           </a>';
       }
 

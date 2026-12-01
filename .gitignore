@@ -4,3 +4,9 @@ conn/*
 # Kecualikan file .gitkeep agar folder tetap ada di Git
 !conn/.gitkeep
 
+
+# Berkas mutasi bank yang diunggah di menu Bank Reconciliation.
+# Ini data hasil pakai (dibuat sendiri oleh aplikasi saat ada yang mengunggah),
+# bukan bagian kode - jadi tidak perlu ikut masuk Git. Foldernya dibuat sendiri
+# oleh bankrecon_unggah.php saat unggahan pertama.
+module/AP/file_recon/
