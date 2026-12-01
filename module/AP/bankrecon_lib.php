@@ -211,6 +211,28 @@ function brk_simpanan($periode)
     return $hasil;
 }
 
+/* Satu rekening dianggap SUDAH DIREKONSILIASI (centang hijau di kolom Recon)
+   kalau saldo akhir pada berkas mutasi banknya sama dengan End Balance Report.
+   Belum ada berkasnya = belum rekon, karena memang belum ada yang dibandingkan.
+
+   Aturannya ditaruh di sini, bukan ditulis dua kali, karena dipakai DUA tempat
+   yang harus sepakat: layar (menentukan centang & hidup-matinya tombol
+   Generate Journal) dan bankrecon_jurnal.php (penjaga di server). Kalau
+   keduanya menyalin rumus sendiri-sendiri, cukup satu kali beda pembulatan
+   untuk membuat tombolnya mati padahal servernya mengizinkan, atau sebaliknya.
+
+   Ambang 0,005 dipakai supaya selisih pembulatan satu sen tidak dianggap beda. */
+function brk_cocok($simpan, $no_akun, $nds)
+{
+    $b = (isset($simpan[$no_akun]) && isset($simpan[$no_akun]['hasil']))
+         ? $simpan[$no_akun]['hasil'] : null;
+
+    if (!$b || !isset($b['saldo_akhir']) || $b['saldo_akhir'] === null) {
+        return false;
+    }
+    return abs(round((float) $b['saldo_akhir'] - (float) $nds, 2)) < 0.005;
+}
+
 /* Riwayat unggah berkas mutasi: SEMUA unggahan untuk satu rekening, bukan
    cuma yang terakhir. Berkas lamanya pun tidak dibuang - masing-masing tetap
    ada di subfolder berkas/, jadi unggahan lama masih bisa dibuka. */

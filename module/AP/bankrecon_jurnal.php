@@ -92,6 +92,29 @@ if (!count($pinjaman)) {
         . ', so there is nothing to reclassify.');
 }
 
+/* Penjaga: rekening yang direklas HARUS sudah direkonsiliasi lebih dulu
+   (aturan pemakai 1 Des 2026). Di layar tombolnya memang sudah dimatikan,
+   tapi tombol yang mati hanya menghalangi orang yang memakai layarnya -
+   POST biasa ke berkas ini tetap lewat. Pelajaran yang sama sudah pernah
+   dibayar di pembatasan COA-Cost Center Memorial Journal dan profit center
+   Invoice Received: saringan yang cuma di tampilan selalu bisa dilewati.
+
+   Dihitung ulang di sini, dan memakai brk_cocok() yang SAMA dengan layarnya
+   supaya keduanya tidak mungkin berbeda pendapat. */
+$SIMPAN = brk_simpanan($periode);
+$belum_recon = array();
+foreach ($pinjaman as $p) {
+    $no = $p['akun']['no'];
+    if (!brk_cocok($SIMPAN, $no, isset($NDS[$no]) ? $NDS[$no] : 0)) {
+        $belum_recon[] = $no;
+    }
+}
+if (count($belum_recon)) {
+    brk_pulang_j($periode, 'err', 'Reconcile <b>' . htmlspecialchars(implode(', ', $belum_recon))
+        . '</b> first &mdash; the Ending Balance Statement must match the End Balance Report '
+        . 'before the reclass journal can be created.');
+}
+
 /* Penjaga: jangan membuat dua kali. */
 $sudah = brk_jurnal_reklas($conn2, $akhir_bulan, $od_coa);
 if ($sudah['reklas']) {

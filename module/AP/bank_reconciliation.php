@@ -248,6 +248,12 @@ require_once __DIR__ . '/bankrecon_lib.php';
 .brk-jurnal.is-belum { background:#f1f5f9; color:#64748b; }
 .brk-jurnal.is-belum span { color:#94a3b8; }
 
+/* Keterangan kenapa Generate Journal mati. Kuning, bukan merah: ini bukan
+   kesalahan, cuma langkah yang belum dikerjakan. */
+.brk-kunci { display:inline-flex; align-items:center; gap:6px; font-size:11.5px;
+             padding:4px 11px; border-radius:20px; background:#fff6e5; color:#9a6400; }
+.brk-kunci b { color:#7a4f00; }
+
 /* Judul tiap blok di pratinjau jurnal: keterangan di kiri, nomor jurnalnya
    (kalau sudah ada) di kanan. */
 .brk-blok-judul { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:7px; }
@@ -316,7 +322,9 @@ foreach ($AKUN as $a) {
 
     $saldo_berkas = ($b && $b['saldo_akhir'] !== null) ? (float) $b['saldo_akhir'] : null;
     $selisih = ($saldo_berkas === null) ? null : round($saldo_berkas - $nds, 2);
-    $cocok   = ($selisih !== null && abs($selisih) < 0.005);
+    // Aturan centang Recon ada di bankrecon_lib.php, dipakai bersama penjaga
+    // di bankrecon_jurnal.php - supaya layar & server tidak bisa berbeda.
+    $cocok   = brk_cocok($SIMPAN, $no, $nds);
 
     // Yang belum ada berkasnya tidak dihitung cocok maupun beda - belum ada
     // yang bisa dibandingkan.
@@ -337,12 +345,32 @@ foreach ($AKUN as $a) {
     if ($nds < 0) {
         $kurs_akun = brk_kurs($conn2, $a['curr'], $tgl_akhir_d);
         $idr = ($a['curr'] === 'IDR') ? abs($nds) : round(abs($nds) * $kurs_akun, 2);
-        $pinjaman[] = array('akun' => $a, 'saldo' => $nds, 'idr' => $idr, 'kurs' => $kurs_akun);
+        // 'cocok' ikut dibawa: jurnal reklas hanya boleh dibuat kalau rekening
+        // yang direklas SUDAH direkonsiliasi - lihat $reklas_siap di bawah.
+        $pinjaman[] = array('akun' => $a, 'saldo' => $nds, 'idr' => $idr,
+                            'kurs' => $kurs_akun, 'cocok' => $cocok);
     }
 
     $baris[] = array('a' => $a, 's' => $s, 'b' => $b, 'nds' => $nds, 'saldo' => $saldo_berkas,
                      'selisih' => $selisih, 'cocok' => $cocok, 'pdf' => $ada_pdf, 'st' => $st);
 }
+
+/* ---- Boleh dijurnal atau belum ----
+   Aturan pemakai 1 Des 2026: "minimal harus ceklis dulu rekon nya baru bisa
+   dijurnal, kalau masih silang atau X itu tombolnya readonly saja".
+
+   Yang wajib bercentang HANYA rekening yang ikut direklas (yang saldonya
+   minus) - itu keputusan pemakai, dan memang rekening itulah yang angkanya
+   masuk ke jurnal. Enam rekening lain tidak menentukan nilai jurnal apa pun,
+   jadi tidak ikut mengunci.
+
+   $belum_recon memuat nomor rekening yang masih bersilang, supaya pesannya
+   bisa menyebut rekening mana - bukan sekadar "belum bisa". */
+$belum_recon = array();
+foreach ($pinjaman as $p) {
+    if (empty($p['cocok'])) { $belum_recon[] = $p['akun']['no']; }
+}
+$reklas_siap = (count($pinjaman) > 0 && !count($belum_recon));
 
 
 /* Jurnal reklas yang sudah dibuat untuk periode ini (kalau ada). */
@@ -802,14 +830,31 @@ unset($_SESSION['brk_pesan']);
         </button>
 
         <?php /* Tombol pembuat jurnal hanya muncul kalau belum ada jurnalnya -
-                  kalau sudah, nomornya yang ditampilkan di sebelah. */
+                  kalau sudah, nomornya yang ditampilkan di sebelah.
+
+                  MATI selama rekening yang direklas belum bercentang Recon
+                  ($reklas_siap). Dibuat disabled, bukan disembunyikan: kalau
+                  tombolnya lenyap, pemakai menyangka menunya rusak - kalau
+                  mati berikut keterangannya, ia tahu apa yang harus
+                  dikerjakan dulu. Preview Journal SENGAJA tetap hidup, ia
+                  cuma menampilkan dan tidak menulis apa pun. */
               if (!$JURNAL['reklas'] && !$JURNAL['balik']) { ?>
         <form method="post" action="bankrecon_jurnal.php" id="brk-form-jurnal" style="display:inline;">
           <input type="hidden" name="periode" value="<?php echo htmlspecialchars($kode); ?>">
-          <button type="submit" class="app-btn app-btn-danger app-btn-sm" id="brk-buat-jurnal">
+          <button type="submit" class="app-btn app-btn-danger app-btn-sm" id="brk-buat-jurnal"
+                  <?php if (!$reklas_siap) { ?>disabled title="Reconcile the account(s) below first"<?php } ?>>
             <i class="fa fa-magic" aria-hidden="true"></i> Generate Journal
           </button>
         </form>
+
+        <?php if (!$reklas_siap) { ?>
+        <span class="brk-kunci">
+          <i class="fa fa-lock" aria-hidden="true"></i>
+          <span>Reconcile
+            <b><?php echo htmlspecialchars(implode(', ', $belum_recon)); ?></b>
+            first &mdash; Ending Balance Statement must match End Balance Report.</span>
+        </span>
+        <?php } ?>
         <?php } ?>
 
         <?php
