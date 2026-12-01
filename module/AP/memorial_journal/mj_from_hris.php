@@ -195,12 +195,22 @@ input.mjh-tot-val:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2p
 .mjh-tab.is-active { background: #1E3A8A; border-color: #1E3A8A; color: #fff; }
 .mjh-tab.is-active .mjh-pill { background: rgba(255, 255, 255, .22); color: #fff; }
 .mjh-tab[hidden] { display: none; }
+
+/* Tombol Export di baris alat. [hidden] DIPERLUKAN: .app-btn memasang
+   display:inline-flex, dan aturan kelas itu mengalahkan display:none bawaan
+   atribut hidden — tanpa baris ini tombolnya tidak pernah mau menghilang. */
+.mjh-xls { padding: 5px 11px; font-size: 11.5px; }
+.mjh-xls[hidden] { display: none; }
 .mjh-pane { display: none; }
 .mjh-pane.is-on { display: block; }
 .mjh-rev-note {
     font-size: 11px; font-weight: 600; color: #b45309; margin: 0 0 8px;
 }
 .mjh-rev-note b { color: #92400e; }
+/* Keterangan biasa. Sengaja TIDAK memakai .mjh-rev-note: warna amber di sana
+   menandai jurnal pembalik, dan di tempat lain warna itu terbaca sebagai
+   peringatan - padahal ini cuma penjelasan isi tabel. */
+.mjh-note { font-size: 11px; font-weight: 600; color: #64748b; margin: 0 0 8px; }
 /* Warna kepala tabel dibedakan supaya tidak tertukar dengan tabel utama
    ketika halaman digulir dan kedua kepala tabel sama-sama menempel. */
 #table-hris-rev thead tr { background: linear-gradient(90deg, #92400e, #b45309); }
@@ -314,8 +324,17 @@ input.mjh-tot-val:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2p
                     <button type="button" class="mjh-tab" id="mjh_tab_rev" data-mjh-pane="rev" hidden>
                         Reversing Journal <span class="mjh-pill" id="mjh_rev_count">0 rows</span>
                     </button>
+                    <!-- Hanya untuk BPJS: data per karyawan di balik baris jurnalnya.
+                         Tab ini BUKAN bagian dari jurnal - tidak ikut tersimpan,
+                         hanya dilihat & diekspor sebagai lampiran pendukung. -->
+                    <button type="button" class="mjh-tab" id="mjh_tab_bpjs" data-mjh-pane="bpjs" hidden>
+                        BPJS Detail <span class="mjh-pill" id="mjh_bpjs_count">0 rows</span>
+                    </button>
                 </div>
                 <div class="mjh-tools" id="mjh_tools">
+                    <button type="button" class="app-btn app-btn-success mjh-xls" id="mjh_bpjs_export" hidden>
+                        <i class="fa fa-file-excel-o"></i> Export Excel
+                    </button>
                     <label for="mjh_len">Rows</label>
                     <select id="mjh_len">
                         <option value="10">10</option>
@@ -379,6 +398,46 @@ input.mjh-tot-val:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2p
                     </table>
                 </div>
                 <div class="mjh-tbl-foot" id="mjh_rev_foot"></div>
+            </div>
+
+            <!-- ============ BPJS Detail (hanya tipe BPJS) ============
+                 Satu baris = satu karyawan, iuran yang DITANGGUNG PERUSAHAAN.
+                 Inilah data di balik baris jurnal BPJS: jurnalnya adalah
+                 penjumlahan tabel ini per cost center & status staff.
+                 Datanya dibaca dari HRIS lewat ajx_get_detail_bpjs.php, memakai
+                 query yang SAMA dengan pembuat jurnalnya (bpjs_detail_lib.php). -->
+            <div class="mjh-pane" data-mjh-pane="bpjs">
+                <p class="mjh-note">
+                    Supporting data behind the BPJS journal lines - one row per employee,
+                    company-borne contributions only. Not part of the journal; it is never saved.
+                </p>
+                <div class="mjh-tbl-wrap">
+                    <table id="table-bpjs-detail" class="table table-hover table-sm mjh-tbl">
+                        <thead>
+                            <!-- Judul di LAYAR memakai nama biasa. Di Excel judulnya tetap
+                                 nama kolom apa adanya (enroll_id, total_jkk, ...) karena
+                                 berkas itu dicocokkan dgn berkas lama bagian Accounting -
+                                 lihat bpjs_detail_kolom() di bpjs_detail_lib.php. -->
+                            <tr>
+                                <th>Enroll ID</th>
+                                <th>NIK</th>
+                                <th>Employee Name</th>
+                                <th>Department ID</th>
+                                <th>Department Name</th>
+                                <th>Sub Dept ID</th>
+                                <th>Sub Dept Name</th>
+                                <th>Total JKK</th>
+                                <th>Total JKM</th>
+                                <th>Total JHT</th>
+                                <th>Total JPN</th>
+                                <th>Total KS</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="mjh-tbl-foot" id="mjh_bpjs_foot"></div>
             </div>
 
             <!-- ============ Ringkasan saldo ============ -->
@@ -469,8 +528,9 @@ document.addEventListener('DOMContentLoaded', function () {
            nyaris kembar di tempat yang sama justru bikin ragu yang mana milik
            siapa. */
         var TABEL = [
-            { sel: '#table-hris',     pane: 'main', foot: '#mjh_foot',     pill: '#mjh_count' },
-            { sel: '#table-hris-rev', pane: 'rev',  foot: '#mjh_rev_foot', pill: '#mjh_rev_count' }
+            { sel: '#table-hris',        pane: 'main', foot: '#mjh_foot',      pill: '#mjh_count' },
+            { sel: '#table-hris-rev',    pane: 'rev',  foot: '#mjh_rev_foot',  pill: '#mjh_rev_count' },
+            { sel: '#table-bpjs-detail', pane: 'bpjs', foot: '#mjh_bpjs_foot', pill: '#mjh_bpjs_count' }
         ];
 
         function dt(sel) {
