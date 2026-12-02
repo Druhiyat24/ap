@@ -118,10 +118,10 @@ try {
     }
 
     // KODE PROFIT CENTER tiap baris. Kolom profit_center di jurnal menyimpan
-    // KODE (NAG/NAK/FKG/TJ) - itu yang disambungkan laporan ke
-    // master_pc.kode_pc. Dulu kodenya ditebak dari nama lewat dua perbandingan,
-    // jadi PC selain NAG/NAK tersimpan sebagai nama panjangnya dan hilang dari
-    // semua laporan. Lihat mj_pc_lib.php.
+    // KODE, dan pembukuan hanya mengenal DUA: NAG & NAK - itu yang disambungkan
+    // laporan ke master_pc.kode_pc. FKG & TJ dari HRIS dipetakan (TJ ke NAK,
+    // sisanya ke NAG); aturannya di mj_pc_lib.php, satu tempat untuk query
+    // maupun penyimpanan.
     $pc_baris = array();
 
     foreach ($detail as $i => $row) {
@@ -132,10 +132,10 @@ try {
         if ($kode === '') {
             // Lebih baik gagal berisik daripada menyimpan PC yang tidak bisa
             // disambungkan ke master - itu cacat yang sedang dibetulkan.
-            throw new Exception("Profit Center baris " . ($i + 1) . " tidak dikenal ('"
+            throw new Exception("Unknown Profit Center on row " . ($i + 1) . " ('"
                 . (string) (isset($row['id_pc']) ? $row['id_pc'] : '')
                 . "' / '" . (string) (isset($row['profit_center']) ? $row['profit_center'] : '')
-                . "'). Tambahkan dulu di master Profit Center.");
+                . "'). Only NAG and NAK are valid - check mj_pc_lib.php.");
         }
         $pc_baris[$i] = $kode;
     }
