@@ -1,6 +1,7 @@
 <?php
 include "../../../conn/conn.php";
 require_once __DIR__ . '/bpjs_detail_lib.php';
+require_once __DIR__ . '/mj_pc_lib.php';
 
 /* ================= INPUT ================= */
 
@@ -54,6 +55,11 @@ $teks_periode = ($tbl_jurnal === 'jurnal_akhir')
 // CATATAN: IF(potongan_insentif > 0, ...) tidak ikut diubah - kondisi NULL
 // dianggap tidak terpenuhi, jadi hasilnya sudah 0 dan memang benar.
 // ============================================================================
+// Sebutan PC di keterangan jurnal - aturannya di mj_pc_lib.php. Dulu ditulis
+// mati IF(id_pc='NAG','GARMENT','KNITTING'), jadi FKG & TJ ikut disebut KNITTING.
+$lbl_pc   = mj_pc_label_sql('id_pc');
+$lbl_pc_a = mj_pc_label_sql('a.id_pc');
+
 $where = "WHERE 1=1 ";
 
 
@@ -86,17 +92,17 @@ if ($mj_type2 == 'CMJ001') {
     mysqli_query($conn3, bpjs_detail_sql_temp($tgl_hris));
     $sql = "WITH
 
-bpjs_jkk as (select LAST_DAY(STR_TO_DATE(bpjs_kehadiran, '%Y-%m')) tgl_jurnal, status_staff, no_cc, cc_name, no_coa, nama_coa, id_pc, profit_center, ROUND(sum(bpjs_tk_jkk_perusahaan_rupiah),2) debit, 0 credit, CONCAT('BPJS TK - JKK (', status_staff, ') DEPT ', cc_name, ' ', UPPER(DATE_FORMAT('$tgl_hris', '%M %Y')), ' (', IF(id_pc = 'NAG','GARMENT','KNITTING'), ')') keterangan from tmp_data_jurnal_bpjs  a INNER JOIN b_master_cc b on b.no_cc = a.sub_dept_id INNER JOIN mastercoa_v2 c on c.no_coa = b.coa_bpjs_jkk GROUP BY status_staff, no_cc, id_pc),
+bpjs_jkk as (select LAST_DAY(STR_TO_DATE(bpjs_kehadiran, '%Y-%m')) tgl_jurnal, status_staff, no_cc, cc_name, no_coa, nama_coa, id_pc, profit_center, ROUND(sum(bpjs_tk_jkk_perusahaan_rupiah),2) debit, 0 credit, CONCAT('BPJS TK - JKK (', status_staff, ') DEPT ', cc_name, ' ', UPPER(DATE_FORMAT('$tgl_hris', '%M %Y')), ' (', $lbl_pc, ')') keterangan from tmp_data_jurnal_bpjs  a INNER JOIN b_master_cc b on b.no_cc = a.sub_dept_id INNER JOIN mastercoa_v2 c on c.no_coa = b.coa_bpjs_jkk GROUP BY status_staff, no_cc, id_pc),
 
-bpjs_jkm as (select LAST_DAY(STR_TO_DATE(bpjs_kehadiran, '%Y-%m')) tgl_jurnal, status_staff, no_cc, cc_name, no_coa, nama_coa, id_pc, profit_center, ROUND(sum(bpjs_tk_jkm_perusahaan_rupiah),2) debit, 0 credit, CONCAT('BPJS TK - JKM (', status_staff, ') DEPT ', cc_name, ' ', UPPER(DATE_FORMAT('$tgl_hris', '%M %Y')), ' (', IF(id_pc = 'NAG','GARMENT','KNITTING'), ')') keterangan from tmp_data_jurnal_bpjs  a INNER JOIN b_master_cc b on b.no_cc = a.sub_dept_id INNER JOIN mastercoa_v2 c on c.no_coa = b.coa_bpjs_jkm GROUP BY status_staff, no_cc, id_pc),
+bpjs_jkm as (select LAST_DAY(STR_TO_DATE(bpjs_kehadiran, '%Y-%m')) tgl_jurnal, status_staff, no_cc, cc_name, no_coa, nama_coa, id_pc, profit_center, ROUND(sum(bpjs_tk_jkm_perusahaan_rupiah),2) debit, 0 credit, CONCAT('BPJS TK - JKM (', status_staff, ') DEPT ', cc_name, ' ', UPPER(DATE_FORMAT('$tgl_hris', '%M %Y')), ' (', $lbl_pc, ')') keterangan from tmp_data_jurnal_bpjs  a INNER JOIN b_master_cc b on b.no_cc = a.sub_dept_id INNER JOIN mastercoa_v2 c on c.no_coa = b.coa_bpjs_jkm GROUP BY status_staff, no_cc, id_pc),
 
-bpjs_jht as (select LAST_DAY(STR_TO_DATE(bpjs_kehadiran, '%Y-%m')) tgl_jurnal, status_staff, no_cc, cc_name, no_coa, nama_coa, id_pc, profit_center, ROUND(sum(bpjs_tk_jht_perusahaan_rupiah),2) debit, 0 credit, CONCAT('BPJS TK - JHT (', status_staff, ') DEPT ', cc_name, ' ', UPPER(DATE_FORMAT('$tgl_hris', '%M %Y')), ' (', IF(id_pc = 'NAG','GARMENT','KNITTING'), ')') keterangan from tmp_data_jurnal_bpjs  a INNER JOIN b_master_cc b on b.no_cc = a.sub_dept_id INNER JOIN mastercoa_v2 c on c.no_coa = b.coa_bpjs_jht GROUP BY status_staff, no_cc, id_pc),
+bpjs_jht as (select LAST_DAY(STR_TO_DATE(bpjs_kehadiran, '%Y-%m')) tgl_jurnal, status_staff, no_cc, cc_name, no_coa, nama_coa, id_pc, profit_center, ROUND(sum(bpjs_tk_jht_perusahaan_rupiah),2) debit, 0 credit, CONCAT('BPJS TK - JHT (', status_staff, ') DEPT ', cc_name, ' ', UPPER(DATE_FORMAT('$tgl_hris', '%M %Y')), ' (', $lbl_pc, ')') keterangan from tmp_data_jurnal_bpjs  a INNER JOIN b_master_cc b on b.no_cc = a.sub_dept_id INNER JOIN mastercoa_v2 c on c.no_coa = b.coa_bpjs_jht GROUP BY status_staff, no_cc, id_pc),
 
-bpjs_jpn as (select LAST_DAY(STR_TO_DATE(bpjs_kehadiran, '%Y-%m')) tgl_jurnal, status_staff, no_cc, cc_name, no_coa, nama_coa, id_pc, profit_center, ROUND(sum(bpjs_tk_jpn_perusahaan_rupiah),2) debit, 0 credit, CONCAT('BPJS TK - JPN (', status_staff, ') DEPT ', cc_name, ' ', UPPER(DATE_FORMAT('$tgl_hris', '%M %Y')), ' (', IF(id_pc = 'NAG','GARMENT','KNITTING'), ')') keterangan from tmp_data_jurnal_bpjs  a INNER JOIN b_master_cc b on b.no_cc = a.sub_dept_id INNER JOIN mastercoa_v2 c on c.no_coa = b.coa_bpjs_jpn GROUP BY status_staff, no_cc, id_pc),
+bpjs_jpn as (select LAST_DAY(STR_TO_DATE(bpjs_kehadiran, '%Y-%m')) tgl_jurnal, status_staff, no_cc, cc_name, no_coa, nama_coa, id_pc, profit_center, ROUND(sum(bpjs_tk_jpn_perusahaan_rupiah),2) debit, 0 credit, CONCAT('BPJS TK - JPN (', status_staff, ') DEPT ', cc_name, ' ', UPPER(DATE_FORMAT('$tgl_hris', '%M %Y')), ' (', $lbl_pc, ')') keterangan from tmp_data_jurnal_bpjs  a INNER JOIN b_master_cc b on b.no_cc = a.sub_dept_id INNER JOIN mastercoa_v2 c on c.no_coa = b.coa_bpjs_jpn GROUP BY status_staff, no_cc, id_pc),
 
-bpjs_ks as (select LAST_DAY(STR_TO_DATE(bpjs_kehadiran, '%Y-%m')) tgl_jurnal, status_staff, no_cc, cc_name, no_coa, nama_coa, id_pc, profit_center, ROUND(sum(bpjs_ks_jkn_perusahaan_rupiah),2) debit, 0 credit, CONCAT('BPJS KS (', status_staff, ') DEPT ', cc_name, ' ', UPPER(DATE_FORMAT('$tgl_hris', '%M %Y')), ' (', IF(id_pc = 'NAG','GARMENT','KNITTING'), ')') keterangan from tmp_data_jurnal_bpjs  a INNER JOIN b_master_cc b on b.no_cc = a.sub_dept_id INNER JOIN mastercoa_v2 c on c.no_coa = b.coa_bpjs_ks GROUP BY status_staff, no_cc, id_pc),
+bpjs_ks as (select LAST_DAY(STR_TO_DATE(bpjs_kehadiran, '%Y-%m')) tgl_jurnal, status_staff, no_cc, cc_name, no_coa, nama_coa, id_pc, profit_center, ROUND(sum(bpjs_ks_jkn_perusahaan_rupiah),2) debit, 0 credit, CONCAT('BPJS KS (', status_staff, ') DEPT ', cc_name, ' ', UPPER(DATE_FORMAT('$tgl_hris', '%M %Y')), ' (', $lbl_pc, ')') keterangan from tmp_data_jurnal_bpjs  a INNER JOIN b_master_cc b on b.no_cc = a.sub_dept_id INNER JOIN mastercoa_v2 c on c.no_coa = b.coa_bpjs_ks GROUP BY status_staff, no_cc, id_pc),
 
-total_bpjs_tk as (select tgl_jurnal, status_staff, '-' no_cc, '-' cc_name, '2.51.31' no_coa, 'BIAYA YANG MASIH HARUS DIBAYAR - BPJS' nama_coa, id_pc, profit_center, 0 debit, ROUND(SUM(debit),2) credit, CONCAT('AKRUAL BPJS TK (', status_staff, ') ', UPPER(DATE_FORMAT('$tgl_hris', '%M %Y')), ' (', IF(id_pc = 'NAG','GARMENT','KNITTING'), ')') keterangan from (select * from bpjs_jkk
+total_bpjs_tk as (select tgl_jurnal, status_staff, '-' no_cc, '-' cc_name, '2.51.31' no_coa, 'BIAYA YANG MASIH HARUS DIBAYAR - BPJS' nama_coa, id_pc, profit_center, 0 debit, ROUND(SUM(debit),2) credit, CONCAT('AKRUAL BPJS TK (', status_staff, ') ', UPPER(DATE_FORMAT('$tgl_hris', '%M %Y')), ' (', $lbl_pc, ')') keterangan from (select * from bpjs_jkk
 UNION ALL
 select * from bpjs_jkm
 UNION ALL
@@ -104,7 +110,7 @@ select * from bpjs_jht
 UNION ALL
 select * from bpjs_jpn) a GROUP BY status_staff, id_pc ORDER BY id_pc, status_staff ASC),
 
-total_bpjs_ks as (select tgl_jurnal, status_staff, '-' no_cc, '-' cc_name, '2.51.31' no_coa, 'BIAYA YANG MASIH HARUS DIBAYAR - BPJS' nama_coa, id_pc, profit_center, 0 debit, ROUND(sum(debit),2) credit, CONCAT('AKRUAL BPJS KS (', status_staff, ') ', UPPER(DATE_FORMAT('$tgl_hris', '%M %Y')), ' (', IF(id_pc = 'NAG','GARMENT','KNITTING'), ')') keterangan from (select * from bpjs_ks) a GROUP BY status_staff, id_pc ORDER BY id_pc, status_staff ASC)
+total_bpjs_ks as (select tgl_jurnal, status_staff, '-' no_cc, '-' cc_name, '2.51.31' no_coa, 'BIAYA YANG MASIH HARUS DIBAYAR - BPJS' nama_coa, id_pc, profit_center, 0 debit, ROUND(sum(debit),2) credit, CONCAT('AKRUAL BPJS KS (', status_staff, ') ', UPPER(DATE_FORMAT('$tgl_hris', '%M %Y')), ' (', $lbl_pc, ')') keterangan from (select * from bpjs_ks) a GROUP BY status_staff, id_pc ORDER BY id_pc, status_staff ASC)
 
 select '' no_journal, id_pc, profit_center, no_coa, nama_coa, no_cc, cc_name, '-' reff_number, '' reff_date, '-' buyer, '-' ws, 'IDR' curr, debit, credit, keterangan deskripsi from (select * from bpjs_jkk
 UNION ALL
@@ -147,12 +153,24 @@ select * from total_bpjs_ks) a";
     // ========================================================================
     $sql = "WITH thr AS (
     SELECT b.id_pc, b.profit_center, b.no_cc, b.cc_name, b.group2,
+           TRIM(b.coa_gaji) coa_upah,
+           /* UPAH CC INI DITAGIHKAN, BUKAN DIBEBANKAN?
+              COA upah yang TIDAK punya satu pun flag grup beban di
+              mastercoa_v2 berarti akun neraca - mis. FKG & TJ yang seluruh
+              COA-nya 1.34.99 Piutang Lain-lain, karena upahnya dibayar NAG
+              lalu ditagihkan. THR-nya harus ikut ke akun yang SAMA; kalau
+              dipaksa ke COA beban THR, muncul beban milik perusahaan lain.
+              Dicari dari datanya, bukan dari daftar kode yang ditulis mati. */
+           MAX(IF(cu.no_coa IS NOT NULL
+                  AND cu.support_gen_adm <> 'Y' AND cu.support_prod <> 'Y'
+                  AND cu.prod <> 'Y' AND cu.support_sell <> 'Y', 1, 0)) upah_ditagihkan,
            SUM(ROUND(COALESCE(t.thr,0),2)
              + ROUND(COALESCE(t.adj_level,0),2)
              + ROUND(COALESCE(t.adj_resign,0),2)) net
     FROM thr_jurnals t
     LEFT  JOIN employee_atribut ea ON ea.enroll_id = t.enroll_id
     INNER JOIN b_master_cc      b  ON b.no_cc      = t.sub_dept_id
+    LEFT  JOIN mastercoa_v2     cu ON cu.no_coa    = TRIM(b.coa_gaji)
     WHERE CONCAT(t.periode_tahun,'-',LPAD(t.periode_bulan,2,'0')) = DATE_FORMAT('$tgl_hris','%Y-%m')
       AND (ea.join_date IS NULL OR ea.join_date <= DATE_FORMAT('$tgl_hris','%Y-%m-25'))
     GROUP BY b.no_cc, b.id_pc
@@ -163,13 +181,14 @@ beban AS (
            IF(a.net < 0, -a.net, 0) credit,
            CONCAT('AKRUAL THR NON STAFF ', UPPER(a.cc_name), ' ',
                   UPPER(DATE_FORMAT('$tgl_hris','%M %Y')), ' (',
-                  IF(a.id_pc = 'NAG','GARMENT','KNITTING'), ')') deskripsi
+                  $lbl_pc_a, ')') deskripsi
     FROM thr a
-    INNER JOIN mastercoa_v2 c ON c.no_coa = CASE a.group2
+    INNER JOIN mastercoa_v2 c ON c.no_coa = IF(a.upah_ditagihkan = 1, a.coa_upah,
+        CASE a.group2
             WHEN 'PRODUCTION'                          THEN '5.54.01'
             WHEN 'SUPPORTING PRODUCTION'               THEN '5.64.01'
             WHEN 'SUPPORTING SELLING'                  THEN '6.05.01'
-            WHEN 'SUPPORTING GENERAL & ADMINISTRATION' THEN '7.34.01' END
+            WHEN 'SUPPORTING GENERAL & ADMINISTRATION' THEN '7.34.01' END)
     WHERE a.net <> 0
 ),
 akrual AS (
@@ -177,7 +196,7 @@ akrual AS (
            'BIAYA YANG MASIH HARUS DIBAYAR - THR' nama_coa, '-' no_cc, '-' cc_name, SUM(net) net,
            IF(SUM(net) < 0, -SUM(net), 0) debit,
            IF(SUM(net) > 0,  SUM(net), 0) credit,
-           CONCAT('AKRUAL THR NON STAFF ', IF(id_pc = 'NAG','GARMENT','KNITTING'), ' ',
+           CONCAT('AKRUAL THR NON STAFF ', $lbl_pc, ' ',
                   UPPER(DATE_FORMAT('$tgl_hris','%M %Y'))) deskripsi
     FROM beban GROUP BY id_pc
 )

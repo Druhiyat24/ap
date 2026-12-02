@@ -4,6 +4,7 @@ ini_set('display_errors', 1);
 
 include '../../../conn/conn.php';
 require_once __DIR__ . '/mj_rate_helper.php';
+require_once __DIR__ . '/mj_pc_lib.php';
 session_start();
 
 date_default_timezone_set('Asia/Jakarta');
@@ -90,6 +91,54 @@ try {
     $create_date = date("Y-m-d H:i:s");
     $tgl_hris =  date("Y-m",strtotime($_POST['hris_date']));
     $tgl_hris_input =  date("Y-m-d",strtotime($_POST['hris_date']));
+
+    // ================= DETAIL =================
+    // SELURUH pemeriksaan baris dilakukan DI SINI, sebelum nomor jurnal dibuat
+    // dan sebelum periode HRIS distempel. Alasannya: stempel di HRIS dan baris
+    // log_jurnal_bpjs ditulis lewat $conn3 - di luar transaksi $conn2, jadi
+    // TIDAK ikut dibatalkan kalau penyimpanan gagal di tengah jalan. Gagal
+    // sedini mungkin berarti tidak ada yang perlu dicabut.
+    $detail = json_decode($_POST['detail'], true);
+
+    if (!$detail) {
+        throw new Exception("JSON detail error");
+    }
+
+    // VALIDASI BALANCE
+    $total_d = 0;
+    $total_c = 0;
+
+    foreach ($detail as $row) {
+        $total_d += floatval($row['debit']);
+        $total_c += floatval($row['credit']);
+    }
+
+    if (round($total_d, 2) != round($total_c, 2)) {
+        throw new Exception("NOT BALANCE");
+    }
+
+    // KODE PROFIT CENTER tiap baris. Kolom profit_center di jurnal menyimpan
+    // KODE (NAG/NAK/FKG/TJ) - itu yang disambungkan laporan ke
+    // master_pc.kode_pc. Dulu kodenya ditebak dari nama lewat dua perbandingan,
+    // jadi PC selain NAG/NAK tersimpan sebagai nama panjangnya dan hilang dari
+    // semua laporan. Lihat mj_pc_lib.php.
+    $pc_baris = array();
+
+    foreach ($detail as $i => $row) {
+        $kode = mj_pc_kode($conn2, isset($row['id_pc']) ? $row['id_pc'] : '');
+        if ($kode === '') {
+            $kode = mj_pc_kode($conn2, isset($row['profit_center']) ? $row['profit_center'] : '');
+        }
+        if ($kode === '') {
+            // Lebih baik gagal berisik daripada menyimpan PC yang tidak bisa
+            // disambungkan ke master - itu cacat yang sedang dibetulkan.
+            throw new Exception("Profit Center baris " . ($i + 1) . " tidak dikenal ('"
+                . (string) (isset($row['id_pc']) ? $row['id_pc'] : '')
+                . "' / '" . (string) (isset($row['profit_center']) ? $row['profit_center'] : '')
+                . "'). Tambahkan dulu di master Profit Center.");
+        }
+        $pc_baris[$i] = $kode;
+    }
 
     // ================= CMJ =================
     $sqlcmj = mysqli_query($conn2, "select nama_cmj from master_category_mj where id_cmj = '$mj_type'");
@@ -281,26 +330,6 @@ try {
         }
     }
 
-    // ================= DETAIL =================
-    $detail = json_decode($_POST['detail'], true);
-
-    if (!$detail) {
-        throw new Exception("JSON detail error");
-    }
-
-    // VALIDASI BALANCE
-    $total_d = 0;
-    $total_c = 0;
-
-    foreach ($detail as $row) {
-        $total_d += floatval($row['debit']);
-        $total_c += floatval($row['credit']);
-    }
-
-    if (round($total_d, 2) != round($total_c, 2)) {
-        throw new Exception("NOT BALANCE");
-    }
-
     // ================= INSERT DETAIL =================
     // Lapis luar = nomor jurnal (satu untuk mode normal, dua untuk Month-End).
     foreach ($jurnal_set as $j) {
@@ -312,14 +341,7 @@ try {
 
         foreach ($detail as $i => $row) {
 
-            $pcdet        = $row['profit_center'];
-            if ($pcdet == 'NIRWANA ALABARE GARMENT') {
-                $pc_det = 'NAG';
-            }elseif ($pcdet == 'NIRWANA ALABARE KNITTING') {
-                $pc_det = 'NAK';
-            }else{
-                $pc_det = $pcdet;
-            }
+            $pc_det = $pc_baris[$i];
             $no_coa        = $row['no_coa'];
             $nama_coa      = $row['nama_coa'];
             $no_cc         = $row['no_cc'];
