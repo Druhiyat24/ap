@@ -154,11 +154,26 @@ require_once __DIR__ . '/bankrecon_lib.php';
   font-size:11px; color:#5b6b85;
 }
 #brk-modal-unggah .brk-patokan > i { color:#1e3a8a; margin-top:1px; }
+/* Pembungkus teksnya memenuhi kotak - kalau menciut mengikuti isi,
+   garis pemisah di bawahnya ikut pendek dan terlihat salah pasang. */
+#brk-modal-unggah .brk-patokan > span { flex:1; min-width:0; }
 #brk-modal-unggah .brk-patokan b {
   display:block; font-size:11.5px; color:#1e3a8a; font-weight:600;
   word-break:break-all; line-height:1.4;
 }
 #brk-modal-unggah .brk-patokan b + span { display:block; color:#94a3b8; margin-top:1px; }
+
+/* Jalan unduh di situs banknya. Dipisah garis supaya tidak terbaca sebagai
+   lanjutan nama berkas - dua keterangan yang berbeda jenisnya. */
+#brk-modal-unggah .brk-jalan {
+  display:block; margin-top:7px; padding-top:7px; border-top:1px dashed #d8e3f3;
+  line-height:1.5;
+}
+#brk-modal-unggah .brk-jalan-ki {
+  display:block; font-size:9.5px; font-weight:700; letter-spacing:.06em;
+  text-transform:uppercase; color:#94a3b8;
+}
+#brk-modal-unggah .brk-jalan-isi { color:#1e3a8a; font-weight:600; font-size:11.5px; }
 
 /* Baris rincian yang terbuka saat barisnya diklik. */
 .brk-rinci > td { background:#f8fafc !important; padding:0 !important; }
@@ -380,6 +395,25 @@ foreach ($AKUN as $a) {
 }
 $JURNAL = brk_jurnal_reklas($conn2, $akhir_bulan_penuh, $od_coa);
 
+/* Sudah berapa rekening minus yang jurnalnya ADA - angka di kartu Loan
+   Reclass. Dihitung PER REKENING, bukan per periode: $JURNAL di atas hanya
+   tahu "bulan ini sudah ada jurnalnya atau belum", sedangkan jurnal yang
+   dibuat manual di Memorial Journal bisa memuat sebagian rekening saja.
+
+   Rekening minus yang COA overdraft-nya belum terpasang tidak akan pernah
+   ikut terhitung - memang begitu: bankrecon_jurnal.php juga melewatinya, jadi
+   jurnalnya tidak akan pernah terbentuk sampai COA-nya dipasang. */
+$od_pinjaman = array();
+foreach ($pinjaman as $p) {
+    if ($p['akun']['od'] !== null) { $od_pinjaman[] = $p['akun']['od']; }
+}
+$REKLAS_AKUN = brk_reklas_per_coa($conn2, $akhir_bulan_penuh, $od_pinjaman);
+
+$n_reklas = 0;
+foreach ($pinjaman as $p) {
+    if ($p['akun']['od'] !== null && isset($REKLAS_AKUN[$p['akun']['od']])) { $n_reklas++; }
+}
+
 /* Pesan hasil unggahan (sekali pakai). */
 $pesan = isset($_SESSION['brk_pesan']) ? $_SESSION['brk_pesan'] : null;
 unset($_SESSION['brk_pesan']);
@@ -514,12 +548,27 @@ unset($_SESSION['brk_pesan']);
         <div class="brk-tile-sub">PDF received from bank</div>
       </div>
     </div>
+    <?php
+    /* Kartu Loan Reclass memakai bentuk pecahan yang SAMA dgn dua kartu di
+       sebelahnya: sudah / seharusnya. Warnanya pun aturan yang sama - semua
+       beres hijau, sebagian kuning, belum satu pun merah. Biru dipakai kalau
+       bulan ini memang tidak ada yang perlu direklas; angkanya ditulis tunggal
+       di situ, karena "0 / 0" membuat orang mencari-cari apa yang kurang. */
+    $ada_minus = count($pinjaman);
+    $warna_reklas = !$ada_minus ? 'is-biru'
+        : ($n_reklas === $ada_minus ? 'is-hijau' : ($n_reklas ? 'is-kuning' : 'is-merah'));
+    ?>
     <div class="brk-tile">
-      <span class="brk-tile-ic <?php echo count($pinjaman) ? 'is-merah' : 'is-biru'; ?>"><i class="fa fa-exchange" aria-hidden="true"></i></span>
+      <span class="brk-tile-ic <?php echo $warna_reklas; ?>"><i class="fa fa-exchange" aria-hidden="true"></i></span>
       <div>
         <div class="brk-tile-ki">Loan Reclass</div>
-        <div class="brk-tile-nl"><?php echo count($pinjaman); ?></div>
-        <div class="brk-tile-sub">Accounts with negative balance</div>
+        <?php if ($ada_minus) { ?>
+          <div class="brk-tile-nl"><?php echo $n_reklas; ?> <span style="font-size:13px;color:#94a3b8;">/ <?php echo $ada_minus; ?></span></div>
+          <div class="brk-tile-sub">Negative accounts already journalised</div>
+        <?php } else { ?>
+          <div class="brk-tile-nl">0</div>
+          <div class="brk-tile-sub">No account with negative balance</div>
+        <?php } ?>
       </div>
     </div>
   </div>
@@ -627,7 +676,9 @@ unset($_SESSION['brk_pesan']);
                         data-stmt="<?php echo $ket_stmt; ?>"
                         data-pdf="<?php echo $ket_pdf; ?>"
                         data-contoh="<?php echo $patokan ? htmlspecialchars($patokan['contoh']) : ''; ?>"
-                        data-sebut="<?php echo $patokan ? htmlspecialchars($patokan['sebut']) : ''; ?>"><i class="fa fa-upload"></i> Upload</button>
+                        data-sebut="<?php echo $patokan ? htmlspecialchars($patokan['sebut']) : ''; ?>"
+                        data-jalancsv="<?php echo $patokan ? htmlspecialchars($patokan['jalan_csv']) : ''; ?>"
+                        data-jalanpdf="<?php echo $patokan ? htmlspecialchars($patokan['jalan_pdf']) : ''; ?>"><i class="fa fa-upload"></i> Upload</button>
                 <?php /* Tautan unduh TIDAK ditaruh di sini: berkasnya - termasuk
                           unggahan lama - sudah bisa dibuka dari riwayat di panel
                           rincian (klik barisnya). Di kolom ini cukup satu tombol. */ ?>
@@ -974,13 +1025,18 @@ unset($_SESSION['brk_pesan']);
             </label>
             <input type="file" name="berkas" id="brk-berkas" class="brk-berkas-asli">
 
-            <?php /* Patokan berkas - lihat brk_patokan_berkas(). Hanya muncul
-                      untuk unggahan mutasi; e-statement bentuknya cuma satu. */ ?>
+            <?php /* Patokan berkas - lihat brk_patokan_berkas(). Nama berkasnya
+                      hanya dipatok untuk unggahan mutasi (e-statement bentuknya
+                      cuma satu), tetapi JALAN UNDUH-nya ditampilkan di dua-duanya. */ ?>
             <div class="brk-patokan" id="brk-patokan" style="display:none;">
               <i class="fa fa-info-circle" aria-hidden="true"></i>
               <span>
                 <b id="brk-patokan-contoh"></b>
                 <span id="brk-patokan-sebut"></span>
+                <span class="brk-jalan" id="brk-jalan" style="display:none;">
+                  <span class="brk-jalan-ki">Where to download it</span>
+                  <span class="brk-jalan-isi" id="brk-jalan-isi"></span>
+                </span>
               </span>
             </div>
           </div>
@@ -1180,7 +1236,9 @@ $(function () {
             stmt: String($b.data('stmt') || ''),
             pdf:  String($b.data('pdf')  || ''),
             contoh: String($b.data('contoh') || ''),
-            sebut:  String($b.data('sebut')  || '')
+            sebut:  String($b.data('sebut')  || ''),
+            jalanCsv: String($b.data('jalancsv') || ''),
+            jalanPdf: String($b.data('jalanpdf') || '')
         };
 
         $('#brk-pilih-judul').text(brkBaris.bank + ' · ' + brkBaris.akun + ' · ' + BRK_BULAN);
@@ -1219,11 +1277,21 @@ $(function () {
         $('#brk-berkas').val('').attr('accept', pdf ? '.pdf' : '.csv,.txt,.xls,.xlsx,.sta,.dat');
         brkKosongkanDrop(pdf ? 'PDF' : 'the file named below');
 
-        // Patokan berkas hanya untuk mutasi; e-statement bentuknya cuma satu.
-        var adaPatokan = (!pdf && brkBaris.contoh !== '');
-        $('#brk-patokan').toggle(adaPatokan);
-        $('#brk-patokan-contoh').text(brkBaris.contoh);
-        $('#brk-patokan-sebut').text(adaPatokan ? (brkBaris.bank + ' · ' + brkBaris.sebut) : '');
+        /* Nama berkas hanya dipatok untuk mutasi - e-statement bentuknya cuma
+           satu. Jalan unduhnya ada untuk dua-duanya, dan untuk e-statement
+           justru itu satu-satunya keterangan yang bisa diberikan. */
+        var adaNama = (!pdf && brkBaris.contoh !== '');
+        var jalan   = pdf ? brkBaris.jalanPdf : brkBaris.jalanCsv;
+
+        $('#brk-patokan').toggle(adaNama || jalan !== '');
+        $('#brk-patokan-contoh').toggle(adaNama).text(brkBaris.contoh);
+        $('#brk-patokan-sebut').text(
+            pdf ? (brkBaris.bank + ' · E-Statement (PDF)')
+                : (adaNama ? (brkBaris.bank + ' · ' + brkBaris.sebut) : ''));
+
+        // .text(), bukan .html(): isinya label menu bank, bukan markah.
+        $('#brk-jalan').toggle(jalan !== '');
+        $('#brk-jalan-isi').text(jalan);
 
         $('#brk-timpa').toggle(!!ada);
         $('#brk-timpa-teks').text(ada ? ('This replaces the file already uploaded: ' + ada) : '');

@@ -291,6 +291,16 @@ function brk_estatement($conn, $periode)
             "account_statement" huruf kecil - yang itu tanpa label.
      BRI  - Mutasi Rekening (CSV), kolom SALDO_AKHIR_MUTASI
 
+   JALAN UNDUHNYA IKUT DITULIS (jalan_csv & jalan_pdf, didiktekan pemakai
+   2 Des 2026). Menyebut nama berkas yang benar tidak banyak menolong kalau
+   orangnya belum tahu harus menekan menu yang mana - tiap bank menaruhnya di
+   tempat yang berbeda, dan beberapa punya lebih dari satu unduhan yang
+   namanya mirip. Teksnya SENGAJA ditulis persis seperti label di layar
+   banknya, termasuk yang berbahasa Indonesia ("Rekening Koran", "E-statement
+   Tabungan dan Giro") - yang dicari pemakai memang tulisan itu, bukan
+   terjemahannya. jalan_pdf dipakai jendela E-Statement, satu-satunya
+   keterangan di sana karena nama berkas PDF tidak dipatok.
+
    $akun = satu baris dari brk_akun(). Mengembalikan null kalau banknya belum
    terdaftar di sini - layarnya cuma tidak menampilkan patokan, unggahannya
    tetap jalan. */
@@ -301,19 +311,29 @@ function brk_patokan_berkas($akun)
     $peta = array(
         'BCA' => array('kunci' => 'MutasiRekening_' . $no,
                        'contoh' => 'MutasiRekening_' . $no . '_….csv',
-                       'sebut'  => 'Mutasi Rekening (CSV)'),
+                       'sebut'  => 'Mutasi Rekening (CSV)',
+                       'jalan_csv' => 'Accounts > Download Mutasi > Format Download : CSV > Template : Default',
+                       'jalan_pdf' => 'Accounts > E-statement > E-statement Tabungan dan Giro'),
         'BNI' => array('kunci' => 'Account Statement_Download Single',
                        'contoh' => 'Account Statement_Download Single_….xls',
-                       'sebut'  => 'Account Statement (XLS)'),
+                       'sebut'  => 'Account Statement (XLS)',
+                       'jalan_csv' => 'Informasi Rekening > Rekening Koran > Format File : Excel',
+                       'jalan_pdf' => 'Informasi Rekening > Rekening Koran > Format File : PDF'),
         'CMB' => array('kunci' => 'Account_Statement_Summary',
                        'contoh' => '…_Account_Statement_Summary_….csv',
-                       'sebut'  => 'Account Statement Summary (CSV)'),
+                       'sebut'  => 'Account Statement Summary (CSV)',
+                       'jalan_csv' => 'Accounts > Current Account / Saving Account > Download : Account Statement Summary (XLS)',
+                       'jalan_pdf' => 'Accounts > E-statement > Download'),
         'MDR' => array('kunci' => 'Acc_Statement_' . $no,
                        'contoh' => 'Acc_Statement_' . $no . '_….xls',
-                       'sebut'  => 'Acc Statement (XLS)'),
+                       'sebut'  => 'Acc Statement (XLS)',
+                       'jalan_csv' => 'Report > Report : Account Statement > Generate > Download : XLS',
+                       'jalan_pdf' => 'Report > Report : Account Statement > Generate > Download : PDF'),
         'BRI' => array('kunci' => 'NIRWANA_AG_' . $no,
                        'contoh' => 'NIRWANA_AG_' . $no . '_APPFIN1_….csv',
-                       'sebut'  => 'Mutasi Rekening (CSV)'),
+                       'sebut'  => 'Mutasi Rekening (CSV)',
+                       'jalan_csv' => 'Report > E-statement > Format : CSV',
+                       'jalan_pdf' => 'Report > E-statement > Format : PDF'),
     );
 
     $kode = strtoupper((string) $akun['kode']);
@@ -389,6 +409,61 @@ function brk_jurnal_reklas($conn, $akhir_bulan, $od_coa)
         'reklas' => $cari($awal, $akhir, 'kredit'),
         'balik'  => $cari($awal_depan, $akhir_depan, 'debit'),
     );
+}
+
+/* Jurnal reklas PER REKENING - untuk hitungan "sudah berapa dari berapa".
+
+   brk_jurnal_reklas() di atas menjawab "periode ini sudah ada jurnalnya atau
+   belum". Itu cukup untuk mengunci tombol, tapi tidak bisa menjawab kalau yang
+   terjurnal baru SEBAGIAN - dan itu mungkin terjadi: jurnal Agu s/d Nov 2026
+   dibuat manual di Memorial Journal, satu per satu, jadi satu bulan bisa saja
+   baru memuat satu dari dua rekening.
+
+   Yang dicari sisi KREDIT COA overdraft-nya, bentuk jurnal reklas akhir bulan
+   (Dr bank / Cr overdraft) - sama dgn brk_jurnal_reklas(), hanya saja hasilnya
+   dipisah per COA. Satu query untuk semua COA sekaligus; per COA diambil yang
+   tanggalnya PALING AKHIR.
+
+   Mengembalikan array: COA overdraft => array(no, tgl, status, nilai). COA yang
+   belum ada jurnalnya tidak muncul sama sekali. */
+function brk_reklas_per_coa($conn, $akhir_bulan, $od_coa)
+{
+    $hasil = array();
+
+    $bersih = array();
+    foreach ($od_coa as $c) {
+        if ($c !== null && $c !== '') { $bersih[$c] = true; }
+    }
+    if (!count($bersih)) {
+        return $hasil;
+    }
+
+    $aman = array();
+    foreach (array_keys($bersih) as $c) {
+        $aman[] = "'" . mysqli_real_escape_string($conn, $c) . "'";
+    }
+    $in = implode(',', $aman);
+
+    $awal  = mysqli_real_escape_string($conn, date('Y-m-01', strtotime($akhir_bulan)));
+    $akhir = mysqli_real_escape_string($conn, date('Y-m-t',  strtotime($akhir_bulan)));
+    $abai  = BRK_ABAIKAN_GM ? " and no_journal not like 'GM/%' " : '';
+
+    $q = mysqli_query($conn, "select no_coa, no_journal, tgl_journal, status, sum(credit) k
+                              from tbl_list_journal
+                              where no_coa in ($in)
+                                and tgl_journal between '$awal' and '$akhir'
+                                and status <> 'Cancel'
+                                $abai
+                              group by no_coa, no_journal, tgl_journal, status
+                              order by tgl_journal desc, no_journal desc");
+    while ($q && ($r = mysqli_fetch_assoc($q))) {
+        $coa = $r['no_coa'];
+        if (isset($hasil[$coa]) || (float) $r['k'] <= 0) { continue; }
+        $hasil[$coa] = array('no' => $r['no_journal'], 'tgl' => $r['tgl_journal'],
+                             'status' => $r['status'], 'nilai' => (float) $r['k']);
+    }
+
+    return $hasil;
 }
 
 /* Nama bulan Indonesia - dipakai di keterangan jurnalnya, mengikuti tulisan
