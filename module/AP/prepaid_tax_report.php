@@ -12,7 +12,9 @@
 </style>
 
 <!-- MAIN -->
-<div class="container-fluid mt-4 p-4">
+<?php /* mt-3 p-3, bukan mt-4 p-4 - lihat alasan yang sama di
+         ppn_masukan_report.php (diminta pemakai 3 Des 2026). */ ?>
+<div class="container-fluid mt-3 p-3">
   <!-- Card Filter -->
   <div class="card shadow border-0">
     <div class="card-header text-white py-2 px-3" 

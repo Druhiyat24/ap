@@ -3,14 +3,21 @@
 // journals - intentionally kept separate from jurnal_meals.php so the
 // two concerns can be scheduled/monitored independently.
 //
-// MENGERJAKAN TIGA HAL dalam satu panggilan, supaya cukup SATU jadwal di Task
+// MENGERJAKAN EMPAT HAL dalam satu panggilan, supaya cukup SATU jadwal di Task
 // Scheduler (diminta 24 Nov 2026 - biar tidak perlu bikin jadwal baru):
 //   1. Selisih kurs BANK - saldo rekening USD      (fxsk_functions.php)
 //   2. Selisih kurs AP   - saldo utang usaha USD   (fxap_functions.php)
 //   3. Selisih kurs AR   - saldo piutang usaha USD (fxar_functions.php)
-// Bagian AP dan AR dijalankan SETELAH bank, masing-masing dibungkus
+//   4. Amortisasi PREPAID EXPENSE harian           (prepaid_amo_functions.php)
+// Bagian AP, AR dan Prepaid dijalankan SETELAH bank, masing-masing dibungkus
 // try/catch sendiri, jadi kalau salah satu bermasalah hasil yang sudah
 // tersimpan tidak ikut batal.
+//
+// Yang nomor 4 ditempelkan ke sini atas permintaan pemakai 3 Des 2026 ("itu
+// scheduler nya satukan saja dengan forex ya") - alasan yang sama dgn 24 Nov:
+// satu jadwal, satu tempat catatan, dan satu tugas yang kelihatan merah di
+// Task Scheduler kalau gagal. Jadwalnya memang sudah jam 00:00, persis yang
+// diminta untuk jurnal amortisasi.
 //
 // Safe to run repeatedly (insert-or-update per date, never duplicates).
 // Always processes THROUGH TODAY (not H-1) for every active USD bank account -
@@ -209,6 +216,75 @@ try {
 } catch (Throwable $e) {
     echo "AR: FAILED - " . $e->getMessage() . "
 ";
+}
+
+// ------------------------------------------------ amortisasi PREPAID EXPENSE --
+// Jurnal amortisasi harian aset prepaid (1.51.xx): Dr COA beban per cost
+// center / Cr COA prepaid, sebesar amortisasi HARI ITU. Angkanya dari jadwal
+// yang sama dipakai menu Amortization Schedule & Sub Ledger (ppd_jadwal /
+// ppd_kumulatif di prepaid_lib.php) - bukan hitungan kedua yang kebetulan
+// mirip, jadi buku besar dan subledger tidak bisa bercerita lain.
+//
+// Bedanya dgn tiga bagian di atas: tanggal yang periodenya sudah ditutup di
+// sini TIDAK dilewati, tapi DIGESER ke periode Open terdekat. Revaluasi kurs
+// menghitung ulang seluruh saldo jadi hari yang dilewati sembuh sendiri;
+// amortisasi tidak - hari yang dilewati berarti beban yang hilang selamanya.
+// Penjelasan lengkapnya di kepala prepaid_amo_functions.php.
+
+echo "\n";
+
+try {
+    require __DIR__ . '/prepaid_amo_functions.php';
+
+    if (!ppd_amo_siap($conn)) {
+        // Kode sudah naik tapi migrasinya belum dijalankan - dikatakan
+        // terang-terangan, jangan sampai terbaca sebagai "tidak ada amortisasi".
+        throw new Exception("tabel ap_prepaid_reg_h / ap_prepaid_reg_d belum ada - jalankan db_migrate_LIVE_20261127_prepaid_expense.sql dulu");
+    }
+
+    /* Batasnya KEMARIN, bukan $endDate (hari ini) seperti tiga bagian di atas:
+       beban sebuah hari baru jatuh sesudah harinya lewat, dan tugas ini jalan
+       jam 00:00. Lihat ppd_amo_sampai(). */
+    $ppdSampai = ppd_amo_sampai();
+    $hasilPpd  = ppd_amo_hitung($conn, $ppdSampai);
+
+    foreach ($hasilPpd['peringatan'] as $w) {
+        echo "PREPAID WARNING: $w\n";
+    }
+
+    if (empty($hasilPpd['reg'])) {
+        echo "PREPAID: no registration to amortize through $ppdSampai.\n";
+    } else {
+        $postPpd = ppd_amo_post($conn, $hasilPpd, 'SCHEDULER');
+        if (!$postPpd['ok']) {
+            echo "PREPAID: FAILED - " . $postPpd['message'] . "\n";
+        } else {
+            $ppdHari = 0;
+            foreach ($postPpd['reg'] as $r) {
+                if ($r['hari'] == 0) {
+                    // Semua harinya sudah terjurnal di panggilan sebelumnya.
+                    echo "PREPAID " . $r['no_reg'] . ": up to date (" . $r['sudah'] . " day(s) already posted)\n";
+                    continue;
+                }
+                $ppdHari += $r['hari'];
+                echo "PREPAID " . $r['no_reg'] . ": " . $r['hari'] . " day(s), "
+                   . $r['baris'] . " line(s), " . number_format($r['nilai'], 2, '.', '')
+                   . " -> " . implode(', ', $r['doc'])
+                   . ($r['sudah'] ? " (" . $r['sudah'] . " already posted)" : "") . "\n";
+                // Bulan yang periodenya tutup - jurnalnya menumpuk di tanggal
+                // lain, dan itu harus kelihatan.
+                foreach ($r['geser'] as $bln => $ke) {
+                    echo "PREPAID WARNING: " . $r['no_reg'] . " " . $bln
+                       . " period closed, carried to " . $ke . "\n";
+                }
+            }
+            echo "PREPAID done. Through $ppdSampai: $ppdHari day(s), "
+               . $postPpd['baris'] . " line(s), "
+               . number_format($postPpd['nilai'], 2, '.', '') . " posted.\n";
+        }
+    }
+} catch (Throwable $e) {
+    echo "PREPAID: FAILED - " . $e->getMessage() . "\n";
 }
 
 mysqli_close($conn);

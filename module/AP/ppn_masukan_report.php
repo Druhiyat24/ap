@@ -137,7 +137,11 @@ if ($fEnd   < $PPN_MIN_DATE) { $fEnd   = $PPN_MIN_DATE; }
 </style>
 
 <!-- MAIN -->
-<div class="container-fluid mt-4 p-4">
+<?php /* mt-3 p-3, bukan mt-4 p-4 (diminta pemakai 3 Des 2026: jarak ke menu
+         "terlalu tinggi", lalu "yang subledger yang lainnya ubah saja biar
+         seragam"). Patokannya menu Prepaid: Asset Registration, form-nya,
+         Amortization Schedule dan Sub Ledger Prepaid semuanya mt-3 p-3. */ ?>
+<div class="container-fluid mt-3 p-3">
 
   <!-- ===== Filter card ===== -->
   <div class="card app-card border-0 app-anim">
