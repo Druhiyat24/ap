@@ -52,18 +52,6 @@ $NO_TAMPIL = $ubah ? $lama['no_reg'] : ($siap ? ppd_nomor_baru($conn1, $HARI_INI
 $CALON = array();   // data tiap pilihan, dikirim ke JavaScript
 $pilih_awal = -1;   // pilihan mana yang aktif saat halaman dibuka (mode ubah)
 
-/* SUMBER KEDUA: saldo awal yang di-inject akuntansi (ap_prepaid_saldo_awal).
-   Dibaca di SINI, bukan di tempat dropdown-nya, karena label dan placeholder
-   kotaknya ikut berubah kalau daftarnya ternyata kosong - selama belum ada
-   saldo awal yang di-inject, layarnya tetap persis seperti sebelumnya dan
-   tidak ada kata "Opening Balance" di mana pun.
-
-   Dokumen milik registrasi yang sedang diubah ikut dikecualikan, sama seperti
-   $kecuali di query Bank Out - tanpa itu pilihannya sendiri hilang begitu
-   form edit dibuka. */
-$SA_CALON = $siap ? ppd_sa_calon($conn1, $ubah ? $lama['no_bankout'] : '',
-                                         $ubah ? $lama['no_coa'] : '') : array();
-$ADA_SA   = count($SA_CALON) > 0;
 ?>
 <link rel="stylesheet" href="../css/app-skin-form.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-skin-form.css'); ?>">
 <link rel="stylesheet" href="../css/app-loading.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-loading.css'); ?>">
@@ -189,11 +177,9 @@ $ADA_SA   = count($SA_CALON) > 0;
         <div class="col-md-3 mb-2"></div>
 
         <div class="col-12 col-sm-6 col-xl-3 mb-2">
-          <!-- Label & placeholder ikut daftarnya: selama belum ada saldo awal
-               yang di-inject, bunyinya tetap "Bank Out No." seperti dulu. -->
-          <label class="form-label"><b><?php echo $ADA_SA ? 'Source Document' : 'Bank Out No.'; ?></b></label>
+          <label class="form-label"><b>Bank Out No.</b></label>
           <select class="form-control form-control-sm app-select2" id="ppd-doc" <?php echo $kunci ? 'disabled' : ''; ?>>
-            <option value="">-- Select <?php echo $ADA_SA ? 'Source Document' : 'Bank Out Number'; ?> --</option>
+            <option value="">-- Select Bank Out Number --</option>
             <?php
             /* ================================================ QUERY BANK OUT
                Yang ditawarkan = Bank Out yang MENDEBIT COA prepaid dan
@@ -271,19 +257,13 @@ $ADA_SA   = count($SA_CALON) > 0;
 
                 $qdoc = mysqli_query($conn1, $sql);
                 $i = 0;
-                /* Pilihannya dikumpulkan ke dalam teks dulu, tidak langsung
-                   di-echo: kalau ada saldo awal, keduanya harus dibungkus
-                   <optgroup> masing-masing, dan grup yang kosong tidak boleh
-                   ikut tercetak. */
-                $opt_bo = '';
-                $opt_sa = '';
                 while ($qdoc && $r = mysqli_fetch_assoc($qdoc)) {
                     $pilih = ($ubah && $r['doc'] === $lama['no_bankout'] && $r['coa'] === $lama['no_coa']);
                     if ($pilih) { $pilih_awal = $i; }
 
-                    $opt_bo .= '<option value="' . $i . '"' . ($pilih ? ' selected' : '') . '>'
-                             . htmlspecialchars($r['doc']) . ' &middot; ' . htmlspecialchars($r['coa'])
-                             . '</option>';
+                    echo '<option value="' . $i . '"' . ($pilih ? ' selected' : '') . '>'
+                       . htmlspecialchars($r['doc']) . ' &middot; ' . htmlspecialchars($r['coa'])
+                       . '</option>';
 
                     /* Dipakai JavaScript untuk mengisi kepala & kotak rincian
                        begitu pilihannya diganti. */
@@ -306,64 +286,6 @@ $ADA_SA   = count($SA_CALON) > 0;
                     $i++;
                 }
 
-                /* ======================================= PILIHAN SALDO AWAL
-                   Bentuk datanya DIBUAT SAMA dgn calon Bank Out (doc, tgl,
-                   pv, pc, coa, curr, rate, amt, amt_idr, asal, ...) supaya
-                   JavaScript di bawah tidak perlu tahu sumbernya apa -
-                   fungsi muat() yang sama mengisi kepala untuk keduanya.
-
-                   Yang ditawarkan NOMOR BANK OUT-NYA SENDIRI, sama seperti
-                   grup di atasnya - bedanya cuma dua: dokumennya lebih tua
-                   dari cut-off, dan Total Amount-nya SISA saldo, bukan nilai
-                   dokumen penuh. Nilai penuhnya ikut dibawa ('penuh') supaya
-                   kotak rincian bisa menunjukkan keduanya - kalau cuma
-                   sisanya yang kelihatan, orang akan mengira menu ini salah
-                   membaca dokumennya. */
-                foreach ($SA_CALON as $s) {
-                    $pilih = ($ubah && $s['no_bankout'] === $lama['no_bankout']
-                                    && $s['no_coa'] === $lama['no_coa']);
-                    if ($pilih) { $pilih_awal = $i; }
-
-                    $opt_sa .= '<option value="' . $i . '"' . ($pilih ? ' selected' : '') . '>'
-                             . htmlspecialchars($s['no_bankout']) . ' &middot; ' . htmlspecialchars($s['no_coa'])
-                             . '</option>';
-
-                    $ket_sa = $s['keterangan'];
-                    if (trim($ket_sa) === '') { $ket_sa = 'Opening balance ' . $s['no_bankout']; }
-
-                    $CALON[] = array(
-                        'doc'        => $s['no_bankout'],
-                        'tgl'        => $s['tgl'],
-                        'pv'         => $s['pv'],
-                        'pc'         => $s['pc'],
-                        'coa'        => $s['no_coa'],
-                        'curr'       => $s['curr'],
-                        'rate'       => $s['rate'],
-                        'amt'        => $s['sisa_ocy'],
-                        'amt_idr'    => $s['sisa_idr'],
-                        'asal'       => array(array('ket'     => $ket_sa,
-                                                    'amt'     => $s['sisa_ocy'],
-                                                    'amt_idr' => $s['sisa_idr'])),
-                        'coa_tampil' => isset($COA_NAMA[$s['no_coa']])
-                                      ? $s['no_coa'] . ' - ' . $COA_NAMA[$s['no_coa']]
-                                      : $s['no_coa'],
-                        'pc_tampil'  => isset($PC_NAMA[$s['pc']])
-                                      ? $PC_NAMA[$s['pc']]
-                                      : $s['pc'],
-                        'sumber'     => 'SALDO AWAL',
-                        'penuh'      => $s['penuh_idr'],
-                    );
-                    $i++;
-                }
-
-                /* Dicetak sekarang. Tanpa saldo awal, hasilnya sama persis
-                   dgn sebelumnya - daftar datar tanpa <optgroup>. */
-                if ($opt_sa === '') {
-                    echo $opt_bo;
-                } else {
-                    if ($opt_bo !== '') { echo '<optgroup label="Bank Out">' . $opt_bo . '</optgroup>'; }
-                    echo '<optgroup label="Opening Balance">' . $opt_sa . '</optgroup>';
-                }
             }
             ?>
           </select>
@@ -602,14 +524,8 @@ $(function () {
         $('#ppd-total').val(uang(amt));
 
         /* Kotak rincian Bank Out - supaya jelas Total Amount itu dari mana.
-           Nilainya ditulis dalam RUPIAH supaya sejajar dgn Total Amount (IDR).
-
-           Untuk saldo awal, kepalanya diberi tanda OPENING BALANCE dan nomor
-           dokumen aslinya dilewati kalau kosong - saldo awal boleh tidak
-           punya satu dokumen asli tunggal. */
-        var kep = (c.sumber === 'SALDO AWAL' ? 'OPENING BALANCE · ' : '')
-                + esc(c.doc) + ' · ' + tgl(c.tgl);
-        if (c.pv) { kep += ' · ' + esc(c.pv); }
+           Nilainya ditulis dalam RUPIAH supaya sejajar dgn Total Amount (IDR). */
+        var kep = esc(c.doc) + ' · ' + tgl(c.tgl) + ' · ' + esc(c.pv);
         if (c.curr !== 'IDR') {
             kep += ' · ' + esc(c.curr) + ' ' + uang(c.amt) + ' @ ' + uang(c.rate);
         }
@@ -617,13 +533,6 @@ $(function () {
         $.each(c.asal, function (k, b) {
             isi += '<tr><td>' + esc(b.ket) + '</td><td class="ppd-num">' + uang(b.amt_idr) + '</td></tr>';
         });
-        /* Saldo awal: nilai dokumen penuhnya ikut ditulis, supaya jelas Total
-           Amount yang lebih kecil itu memang SISA - bukan salah baca. */
-        if (c.sumber === 'SALDO AWAL' && Number(c.penuh) > 0) {
-            isi += '<tr><td style="color:#92400e;">Document total &mdash; already amortized ' +
-                   uang(Number(c.penuh) - Number(c.amt_idr)) + '</td>' +
-                   '<td class="ppd-num" style="color:#92400e;">' + uang(c.penuh) + '</td></tr>';
-        }
         if (c.asal.length > 1) {
             isi += '<tr class="ppd-jml"><td>Total &mdash; ' + esc(c.coa) + '</td>' +
                    '<td class="ppd-num">' + uang(amt) + '</td></tr>';

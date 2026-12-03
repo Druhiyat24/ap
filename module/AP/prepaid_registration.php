@@ -186,8 +186,7 @@ define('PPD_TIP_TGL', 'Registered rows are matched on their registration date; '
 $RINGKAS = $siap ? ppd_ringkasan($conn1, $f_dari, $f_sampai, $f_bank)
                  : array('bo'=>array('n'=>0,'nilai'=>0), 'reg'=>array('n'=>0,'nilai'=>0),
                          'wait'=>array('n'=>0,'nilai'=>0),
-                         'sa'=>array('n'=>0,'nilai'=>0,'n_reg'=>0,'nilai_reg'=>0,
-                                     'n_wait'=>0,'nilai_wait'=>0));
+                         'sa'=>array('n'=>0,'nilai'=>0));
 $tot_bo  = $RINGKAS['bo'];
 $tot_reg = $RINGKAS['reg'];
 $n_belum     = $RINGKAS['wait']['n'];
@@ -354,7 +353,7 @@ $RENTANG = 'Period ' . date('d M Y', strtotime(ppd_dari_efektif($f_dari)))
         <div class="ppd-tile-ki">Opening Balance</div>
         <div class="ppd-tile-nl" id="ppd-k-sa-n"><?php echo $tot_sa['n']; ?></div>
         <div class="ppd-tile-sub">Rp <span id="ppd-k-sa-v"><?php echo number_format($tot_sa['nilai']); ?></span>
-          &middot; <span id="ppd-k-sa-w"><?php echo $tot_sa['n_wait']; ?></span> waiting</div>
+          &middot; before cut-off</div>
       </div>
       <span class="ppd-tile-go"><i class="fa fa-list-ul" aria-hidden="true"></i></span>
     </div>
@@ -539,11 +538,10 @@ $(function () {
                 $('#ppd-k-wait-n').text(r.wait_n || 0);
                 $('#ppd-k-wait-v').text(r.wait_nilai || '0');
                 /* Kartu saldo awal cuma digambar kalau daftarnya memang
-                   berisi - kalau tidak, ketiga baris ini tidak menemukan apa
+                   berisi - kalau tidak, kedua baris ini tidak menemukan apa
                    pun dan itu tidak apa-apa. */
                 $('#ppd-k-sa-n').text(r.sa_n || 0);
                 $('#ppd-k-sa-v').text(r.sa_nilai || '0');
-                $('#ppd-k-sa-w').text(r.sa_wait_n || 0);
 
                 /* Kartu yang angkanya nol tidak bisa diklik - sama seperti
                    waktu halaman digambar server. */
@@ -675,31 +673,24 @@ $(function () {
                         uang(r.days), esc(r.keterangan)];
             }
         },
-        /* SALDO AWAL. Dua hal yang membuatnya beda dari tiga kartu di atas:
-           ia tidak ikut saringan tanggal (tanpa_rentang), dan kolom
-           Registration-nya boleh kosong - memang yang kosong itulah yang
-           masih harus dikerjakan.
-
-           Nilai dokumen PENUH ikut ditulis di sebelah sisanya, supaya
-           kelihatan berapa yang sudah teramortisasi dgn tangan sebelum
-           cut-off - angka yang paling sering ditanyakan waktu mencocokkan. */
+        /* SALDO AWAL. Isinya registrasi juga - bedanya cuma sumbernya, dan
+           ia TIDAK ikut saringan tanggal (tanpa_rentang): saldo awal itu
+           posisi yang dibawa dari periode lalu, bukan arus di dalam rentang. */
         sa: {
             judul: 'Opening Balance',
-            sub:   'Bank Out documents paid before the cut-off whose remaining balance was declared by accounting. '
-                 + 'Not filtered by the period above - this is a position, not a flow.',
+            sub:   'Prepaid documents paid before the cut-off, injected with their remaining balance. '
+                 + 'Not filtered by the period above - this is a position carried over, not a flow.',
             tanpa_rentang: true,
-            kolom: [{t:'BK No.'}, {t:'Bank Out Date'}, {t:'Prepaid COA'}, {t:'PV Ref.'},
-                    {t:'Remaining', c:'ppd-num'}, {t:'Document Total', c:'ppd-num'},
-                    {t:'Registration'}, {t:'Description'}],
-            uang:  4,
+            kolom: [{t:'Registration No.'}, {t:'BK No.'}, {t:'Bank Out Date'}, {t:'Prepaid COA'},
+                    {t:'PV Ref.'}, {t:'Remaining', c:'ppd-num'}, {t:'Start'}, {t:'End'},
+                    {t:'Days', c:'ppd-num'}, {t:'Description'}],
+            uang:  5,
             data:  function () { return PPD_ISI.sa || []; },
-            nilai: function (r) { return r.sisa_idr; },
+            nilai: function (r) { return r.amount_idr; },
             isi:   function (r) {
-                return ['<b>' + esc(r.no_bankout) + '</b>', tgl(r.tgl), esc(r.no_coa),
-                        esc(r.pv) || '-', uang(r.sisa_idr), uang(r.penuh_idr),
-                        r.no_reg ? '<span class="ppd-tag is-ok">' + esc(r.no_reg) + '</span>'
-                                 : '<span class="ppd-tag is-wait">Waiting</span>',
-                        esc(r.keterangan)];
+                return ['<b>' + esc(r.no_reg) + '</b>', esc(r.no_bankout), tgl(r.bankout_date),
+                        esc(r.no_coa), esc(r.reff_doc) || '-', uang(r.amount_idr),
+                        tgl(r.start_date), tgl(r.end_date), uang(r.days), esc(r.keterangan)];
             }
         },
         wait: {

@@ -1,72 +1,118 @@
 /* ============================================================================
    ISI SALDO AWAL PREPAID EXPENSE - BERKAS YANG DIISI SENDIRI
    Dibuat 3 Des 2026. Dijalankan di produksi (signalbit_erp) SESUDAH
-   db_migrate_LIVE_20261203_prepaid_saldo_awal.sql.
+   db_migrate_LIVE_20261203_prepaid_saldo_awal.sql (butuh kolom `sumber`).
 
-   BERKAS INI SENGAJA DATANG KOSONG. Daftarnya TIDAK boleh dikarang kode:
-   isinya Bank Out lama yang masih bersisa di tanggal cut-off, dan hanya
-   akuntansi yang tahu berapa sisanya. Yang disiapkan di sini kerangkanya,
-   empat query pembantu untuk menyusun daftarnya, dan query pengendali yang
-   membuktikan daftar itu sudah pas dengan buku besar.
+   BERKAS INI SENGAJA DATANG KOSONG. Daftarnya tidak boleh dikarang kode:
+   isinya Bank Out lama yang masih bersisa di cut-off, dan hanya akuntansi
+   yang tahu berapa sisanya serta ke beban mana ia jatuh.
 
    ----------------------------------------------------------------------------
-   YANG DIISI CUMA TIGA HAL
+   SALDO AWAL = REGISTRASI, DITULIS LEWAT SQL
 
-     no_bankout   nomor Bank Out ASLInya, apa adanya (BK/BCA1979/NAG/0926/00188).
-                  Bukan nomor PV, bukan kode buatan sendiri.
-     no_coa       COA prepaid-nya: 1.51.01 / 1.51.02 / 1.51.99.
-     amount_idr   SISA saldo dokumen ini - BUKAN nilai dokumen penuh.
+   Tidak ada tabel saldo awal tersendiri. Yang di-inject berkas ini adalah
+   REGISTRASI biasa - ap_prepaid_reg_h + ap_prepaid_reg_d - dgn satu pembeda:
+   kolom `sumber` berisi 'SALDO AWAL' (yang lewat form Create selalu
+   'BANKOUT').
 
-   Dua kolom lain boleh diisi kalau perlu:
+   Dgn begitu seluruh mesin yang sudah ada langsung bekerja untuknya tanpa
+   satu baris kode pun ditambah: jurnal amortisasi harian, menu Amortization
+   Schedule, Sub Ledger, papan ringkasan, Edit dan Cancel.
 
-     amount       sisa dalam mata uang dokumen, untuk dokumen valas. Dibiarkan
-                  0 artinya dihitung sendiri dari amount_idr dibagi kurs
-                  jurnalnya.
-     keterangan   catatan pengganti. Kosong = pakai keterangan baris jurnal
-                  Bank Out-nya, dan itu yang lebih sering benar.
+   ----------------------------------------------------------------------------
+   YANG DIISI: DUA DAFTAR
 
-   Selebihnya - tanggal, PV, profit center, mata uang, kurs, uraian - DIBACA
-   DARI JURNAL Bank Out-nya sendiri. Jadi tidak ada angka yang disalin dua
-   kali, dan tidak ada yang bisa melenceng.
+   DAFTAR 1 - KEPALA, satu baris per (Bank Out x COA prepaid):
+       no_bankout   nomor Bank Out ASLInya, apa adanya (BK/BCA1979/NAG/...).
+       no_coa       COA prepaid: 1.51.01 / 1.51.02 / 1.51.99.
+       sisa_idr     SISA saldo dokumen ini per SEHARI SEBELUM start_date -
+                    BUKAN nilai dokumen penuh.
+       start_date   hari pertama yang diamortisasi SISTEM. Lihat ranjau.
+       end_date     akhir jadwal aslinya.
+       keterangan   boleh kosong = ikut keterangan jurnal Bank Out-nya.
 
-   TIDAK ADA start_date / end_date di sini. Jadwal amortisasi diisi waktu
-   dokumennya DIDAFTARKAN lewat menu Create, sama seperti Bank Out biasa.
+   DAFTAR 2 - RINCIAN BEBAN, satu baris per (dokumen x COA beban x cost
+   center). Inilah yang TIDAK ADA di mana pun dan harus dinyatakan: jurnal
+   Bank Out lama tidak memuat pembagian cost center-nya.
+       no_bankout, no_coa   menunjuk ke barisnya di daftar 1
+       urut                 1, 2, 3, ... per dokumen
+       coa_exp              COA beban - HARUS yang wajib cost center
+       no_cc                cost center, harus sah untuk grup COA beban itu
+                            DAN profit center dokumennya
+       amount_idr           nilainya. JUMLAHNYA PER DOKUMEN HARUS PAS dengan
+                            sisa_idr di daftar 1 - ada query pemeriksanya.
 
-   RANJAU YANG PALING MUDAH KENA: BULAN TERBEBAN DUA KALI.
-   Tanggal Start yang diisi waktu mendaftarkan harus hari pertama bulan yang
-   amortisasinya BELUM pernah dibuat dengan tangan, dan amount_idr di sini
-   harus sisa pada hari SEBELUM tanggal itu. Kalau akuntansi masih memposting
-   GM amortisasi untuk November 2026 sementara registrasinya juga dimulai
-   1 Nov 2026, bulan itu terbeban dua kali - sekali oleh GM, sekali oleh
-   amortisasi harian sistem. Kalau GM terakhir yang dibuat tangan bulan
-   November 2026, berarti mulai 1 Des 2026 dan sisanya dihitung per
-   30 Nov 2026 - BUKAN per 31 Okt. Sesudah itu PPD_CUT_OFF di
-   prepaid_lib.php ikut digeser ke tanggal yang sama.
+   Selebihnya - tanggal Bank Out, PV, profit center, mata uang, kurs, uraian -
+   DIBACA SENDIRI dari jurnal Bank Out-nya oleh INSERT di bawah. Tidak ada
+   angka yang perlu disalin dua kali.
 
-   SESUDAH DI-INJECT: barisnya muncul di kartu "Opening Balance" menu
-   Registration, di dropdown Create grup "Opening Balance" (dgn Total Amount
-   = sisanya), dan di Sub Ledger sbg baris berlatar kuning sampai
-   didaftarkan - tanpa tulisan tambahan apa pun di kolomnya. Tidak ada jurnal
-   yang dibuat; COA prepaid-nya sudah didebit Bank Out-nya dulu.
+   ----------------------------------------------------------------------------
+   RANJAU YANG PALING MUDAH KENA: BULAN TERBEBAN DUA KALI
 
-   SALAH ISI? Selama BELUM didaftarkan, barisnya boleh di-UPDATE atau
-   di-DELETE bebas (lihat bagian paling bawah). Sesudah didaftarkan, yang
-   dipakai sistem adalah angka di registrasinya - saldo awalnya tinggal jejak.
+   start_date harus hari pertama bulan yang amortisasinya BELUM pernah dibuat
+   dgn tangan, dan sisa_idr harus sisa pada hari SEBELUM tanggal itu.
+
+   DIPERIKSA 3 Des 2026 di produksi: amortisasi NOVEMBER 2026 BELUM diposting
+   sama sekali (0 baris kredit ke 1.51.xx sepanjang November). Jadi SEBELUM
+   mengisi berkas ini, putuskan dulu:
+
+     (a) GM amortisasi November dibuat dulu seperti biasa -> start_date
+         1 Des 2026, dan sisa_idr dihitung per 30 Nov 2026 SESUDAH GM itu
+         masuk; ATAU
+     (b) November diserahkan ke sistem -> start_date 1 Nov 2026, sisa_idr
+         per 31 Okt 2026, dan GM November TIDAK dibuat.
+
+   Cut-off di prepaid_lib.php (PPD_CUT_OFF) sekarang 1 Des 2026, yang
+   mengikuti pilihan (a). Kalau yang dipilih (b), geser juga tetapan itu.
+
+   ----------------------------------------------------------------------------
+   SESUDAH DI-INJECT
+
+   Jurnal amortisasinya BELUM ada - ia dibuat tugas terjadwal tengah malam
+   (menumpang scheduler selisih kurs), atau bisa dipanggil lebih dulu lewat
+   module/AP/prepaid_amo_run.php. Yang terbit: satu dokumen per HARI per
+   registrasi, bernomor <no_reg>-0001 dst, Dr beban per cost center /
+   Cr COA prepaid.
    ============================================================================ */
 
-SET @cut := '2026-11-01';   /* cut-off. Geser kalau tanggalnya berubah waktu live. */
+SET @cut     := '2026-12-01';   /* = PPD_CUT_OFF. Geser bersama tetapannya. */
+SET @reg_tgl := DATE_SUB(@cut, INTERVAL 1 DAY);        /* 30 Nov 2026 */
+SET @mmyy    := DATE_FORMAT(@reg_tgl, '%m%y');         /* 1126 */
+SET @oleh    := 'inject-20261203';
+
+/* NOMOR REGISTRASI SALDO AWAL MEMAKAI BULAN SEBELUM CUT-OFF -> PAR/NAG/1126/...
+   sementara transaksi sungguhan yang didaftarkan lewat layar mulai di
+   PAR/NAG/1226/... (diminta pemakai 3 Des 2026: "untuk saldo awal akan kita
+   pakai nomor regis 1126 karena transaksi awal pasti 1226, biar rapi").
+
+   Rapinya nyata, bukan cuma rasa: dua kelompok itu tidak pernah berebut
+   nomor. ppd_nomor_baru() mencari nomor berikutnya HANYA di dalam awalan
+   bulannya sendiri, jadi deretan 1126 dan 1226 jalan sendiri-sendiri dan
+   saldo awal yang di-inject belakangan pun tidak menggeser penomoran
+   Desember.
+
+   TANGGAL REGISTRASINYA ikut ke tanggal yang sama (30 Nov 2026) supaya nomor
+   dan tanggal tidak bercerita lain. Akibat yang disengaja: saldo awal jatuh
+   di luar rentang bawaan menu List (bulan berjalan), jadi daftar kerja harian
+   tidak penuh oleh 19 baris warisan - yang mencarinya buka kartu Opening
+   Balance, yang memang dibuat untuk itu.
+
+   Kedua-duanya DITURUNKAN dari @cut, bukan ditulis mati: begitu cut-off
+   digeser, nomor dan tanggalnya ikut bergeser sendiri.
 
 /* ===========================================================================
    PEMBANTU 1 - BERAPA YANG HARUS DIKEJAR
 
    Saldo COA prepaid di buku besar per sehari sebelum cut-off. Jumlah seluruh
-   baris saldo awal per COA harus PERSIS sebesar angka ini.
+   sisa_idr per COA harus PERSIS sebesar angka ini.
 
-   Hasilnya 3 Des 2026 di produksi (cut-off 1 Nov 2026):
+   Hasilnya 3 Des 2026 di produksi, dgn cut-off 1 Des DAN November belum
+   diamortisasi:
        1.51.01  SEWA        535.731.595,51
        1.51.02  ASURANSI     11.908.528,75
-       1.51.99  LAIN-LAIN    80.881.507,12
-       jumlah               628.521.631,38
+       1.51.99  LAIN-LAIN    81.781.507,12
+       jumlah               629.421.631,38
+   Angka itu akan TURUN begitu GM November dibuat - pakai angka sesudahnya.
    =========================================================================== */
 SELECT j.no_coa,
        c.nama_coa,
@@ -84,14 +130,11 @@ SELECT j.no_coa,
  ORDER BY j.no_coa;
 
 /* ===========================================================================
-   PEMBANTU 2 - SELURUH BANK OUT PREPAID YANG BISA JADI SALDO AWAL
+   PEMBANTU 2 - BANK OUT PREPAID YANG BISA JADI SALDO AWAL
 
-   Inilah bakal daftarnya: tiap Bank Out yang pernah mendebit COA prepaid
-   sebelum cut-off, dgn nilai dokumen penuhnya. Yang perlu dikerjakan tinggal
-   menentukan BERAPA SISANYA per baris - itu yang tidak ada di jurnal.
-
-   18 bulan terakhir saja. Dokumen yang lebih tua dari itu praktis sudah habis
-   teramortisasi; kalau ternyata masih ada yang bersisa, naikkan angkanya.
+   Tiap Bank Out yang pernah mendebit COA prepaid sebelum cut-off, dgn nilai
+   dokumen PENUHnya. Yang perlu dikerjakan tinggal menentukan berapa SISANYA
+   per baris - itu yang tidak ada di jurnal.
    =========================================================================== */
 SELECT j.no_journal  no_bankout,
        j.no_coa,
@@ -115,58 +158,44 @@ SELECT j.no_journal  no_bankout,
  ORDER BY j.no_coa, MIN(j.tgl_journal);
 
 /* ===========================================================================
-   PEMBANTU 3 - BARANG YANG MASIH BERJALAN DI CUT-OFF
+   PEMBANTU 3 - BARANG YANG MASIH BERJALAN, DAN BEBANNYA KE MANA
 
-   Amortisasi tangan bulan terakhir sebelum cut-off. Tiap barisnya satu barang
-   yang jadwalnya masih berjalan, dan keterangannya biasanya sudah memuat
-   periodenya ("PERIODE APRIL 2026 - APRIL 2027", "01 OCTOBER 2026 TO 30
-   SEPTEMBER 2027"). Dipakai untuk menentukan sisa di Pembantu 2 dan, nanti,
-   tanggal Start/End waktu mendaftarkan.
+   Amortisasi tangan bulan terakhir sebelum cut-off. Dua gunanya: menentukan
+   sisa di Pembantu 2, dan - lewat lawan jurnalnya - melihat ke COA beban &
+   cost center mana selama ini bebannya jatuh. Itu bahan untuk DAFTAR 2.
 
-   Hasilnya 3 Des 2026 di produksi: 17 baris (1.51.01 lima, 1.51.02 tujuh,
-   1.51.99 lima).
-
-   AWAS: tidak semua saldo punya baris di sini. Yang dibayar tapi belum pernah
-   dibuatkan jadwal sama sekali tidak akan muncul - padahal saldonya ikut di
-   buku besar. Contoh yang ditemukan 3 Des 2026: sewa mesin dari
-   GM/NAG/0526/00061 (Mei 2026) dan iuran keanggotaan yang dibayar Okt 2026.
-   Itu sebabnya daftar saldo awal disusun dari Pembantu 2, bukan dari sini.
+   Kalau kolom no_costcenter-nya kosong, memang begitu keadaannya: 1.515 dari
+   1.554 baris 1.51.xx tidak punya cost center. Pembagiannya harus ditentukan
+   akuntansi, dan itu salah satu alasan menu ini dibuat.
    =========================================================================== */
-SELECT j.no_coa,
-       j.no_journal                                      gm_amortisasi,
-       j.tgl_journal,
-       j.keterangan                                      barang,
-       ROUND(j.credit_idr, 2)                            sebulan_terakhir,
-       ROUND(j.credit_idr / DAY(LAST_DAY(j.tgl_journal)), 2) perkiraan_sehari
-  FROM tbl_list_journal j
- WHERE j.no_coa IN (SELECT no_coa FROM mastercoa_v2 c2
-                     LEFT JOIN master_coa_ctg5 g ON g.id_ctg5 = c2.id_ctg5
-                    WHERE g.ind_name = 'BIAYA DIBAYAR DIMUKA'
-                       OR c2.ind_categori5 = 'BIAYA DIBAYAR DIMUKA')
-   AND j.status  <> 'Cancel'
-   AND j.credit_idr > 0
-   AND j.tgl_journal >= DATE_FORMAT(DATE_SUB(@cut, INTERVAL 1 MONTH), '%Y-%m-01')
-   AND j.tgl_journal <  @cut
- ORDER BY j.no_coa, j.credit_idr DESC;
+SELECT g.no_journal, g.tgl_journal, g.no_coa, g.nama_coa,
+       COALESCE(g.no_costcenter, '-') no_costcenter,
+       ROUND(g.debit_idr, 2)  debit,
+       ROUND(g.credit_idr, 2) credit,
+       g.keterangan
+  FROM tbl_list_journal g
+ WHERE g.no_journal IN (
+         SELECT DISTINCT x.no_journal FROM tbl_list_journal x
+          WHERE x.no_coa IN (SELECT no_coa FROM mastercoa_v2 c2
+                              LEFT JOIN master_coa_ctg5 gg ON gg.id_ctg5 = c2.id_ctg5
+                             WHERE gg.ind_name = 'BIAYA DIBAYAR DIMUKA'
+                                OR c2.ind_categori5 = 'BIAYA DIBAYAR DIMUKA')
+            AND x.credit_idr > 0 AND x.status <> 'Cancel'
+            AND x.tgl_journal >= DATE_FORMAT(DATE_SUB(@cut, INTERVAL 1 MONTH), '%Y-%m-01')
+            AND x.tgl_journal <  @cut)
+   AND g.status <> 'Cancel'
+ ORDER BY g.no_journal, g.debit_idr DESC;
 
 /* ===========================================================================
    PEMBANTU 4 - SALDO YANG BUKAN DARI BANK OUT
 
    Tidak semua saldo prepaid lahir dari Bank Out: ada yang dari GM reklas atau
-   dari MEMO. Dokumen seperti itu TIDAK BISA masuk tabel saldo awal - menu ini
-   sumbernya Bank Out saja (keputusan pemakai 3 Des 2026).
-
-   Query ini mendaftarnya supaya kelihatan berapa besar bagian itu. Kalau
-   jumlahnya besar, selisih di query pengendali tidak akan bisa dinolkan tanpa
-   keputusan tersendiri - entah direklas dulu ke Bank Out yang bersangkutan,
-   entah dibiarkan di luar subledger dan dicatat sbg selisih yang diketahui.
-   Contoh 3 Des 2026: GM/NAG/0926/00018 reklas piutang lain-lain ke prepaid
-   Rp 29,2 jt, dan sewa mesin GM/NAG/0526/00061.
+   MEMO. Dokumen seperti itu TIDAK BISA di-inject - menu ini sumbernya Bank
+   Out saja. Query ini mendaftarnya supaya kelihatan berapa besar bagian itu;
+   kalau jumlahnya besar, selisih di pengendali tidak akan bisa dinolkan tanpa
+   keputusan tersendiri.
    =========================================================================== */
-SELECT j.no_coa,
-       j.tgl_journal,
-       j.no_journal,
-       j.keterangan,
+SELECT j.no_coa, j.tgl_journal, j.no_journal, j.keterangan,
        ROUND(SUM(j.debit_idr), 2) nilai
   FROM tbl_list_journal j
  WHERE j.no_coa IN (SELECT no_coa FROM mastercoa_v2 c2
@@ -182,78 +211,195 @@ SELECT j.no_coa,
  ORDER BY j.no_coa, j.tgl_journal;
 
 /* ===========================================================================
-   ISI DAFTARNYA DI SINI
+   PEMBANTU 5 - COA BEBAN & COST CENTER YANG SAH
 
-   Contoh di bawah SENGAJA DIKOMENTARI dan angkanya SENGAJA tidak lengkap -
-   ia bentuk, bukan isi. Hapus komentarnya, ganti seluruh barisnya dgn daftar
-   yang sebenarnya, lalu jalankan.
+   Pasangan yang boleh dipakai di DAFTAR 2. Aturannya sama dgn yang dipakai
+   form Create: COA beban harus yang WAJIB cost center (punya salah satu flag
+   grup di mastercoa_v2), dan cost center harus segrup DAN se-profit center.
+   =========================================================================== */
+SELECT c.no_coa coa_exp, c.nama_coa, cc.no_cc, cc.cc_name, cc.group2, cc.id_pc
+  FROM mastercoa_v2 c
+  JOIN b_master_cc cc
+    ON (   (c.support_gen_adm = 'Y' AND cc.group2 = 'SUPPORTING GENERAL & ADMINISTRATION')
+        OR (c.support_prod    = 'Y' AND cc.group2 = 'SUPPORTING PRODUCTION')
+        OR (c.prod            = 'Y' AND cc.group2 = 'PRODUCTION')
+        OR (c.support_sell    = 'Y' AND cc.group2 = 'SUPPORTING SELLING'))
+ WHERE cc.status = 'Active'
+ ORDER BY c.no_coa, cc.no_cc;
 
-   Dibungkus penjaga NOT EXISTS supaya aman kalau terlanjur dijalankan dua
-   kali: pasangan (no_bankout, no_coa) yang sama tidak akan digandakan.
+/* ===========================================================================
+   DAFTAR 1 - KEPALA.  ISI DI SINI, LALU HAPUS KOMENTARNYA.
+
+   Dua baris contoh di bawah SENGAJA berangka bohong - ia bentuk, bukan isi.
+
+   Nomor registrasinya dibuat sendiri, melanjutkan nomor terakhir awalan
+   PAR/NAG/<mmyy>/ - yang untuk saldo awal berarti bulan SEBELUM cut-off.
+   Penjaga NOT EXISTS membuatnya aman diulang: dokumen yang sudah punya
+   registrasi hidup tidak akan digandakan.
    =========================================================================== */
 
 /*
-INSERT INTO `ap_prepaid_saldo_awal`
-  (`no_bankout`, `no_coa`, `amount_idr`, `amount`, `keterangan`,
-   `status`, `create_by`, `create_date`)
-SELECT * FROM (
-  SELECT 'BK/BCA1979/NAG/0926/00188' no_bankout, '1.51.01' no_coa,
-         416428344.07 amount_idr, 0 amount,
-         'RENTAL + SERVICE CHARGE 01 OCT 2026 - 30 SEP 2027, sisa per 31 Okt 2026' keterangan,
-         'Open' status, 'inject-20261203' create_by, NOW() create_date
-  UNION ALL SELECT 'BK/BCA1979/NAG/0526/00127', '1.51.02',
-         0.00, 0, NULL, 'Open', 'inject-20261203', NOW()
-) x
- WHERE NOT EXISTS (SELECT 1 FROM `ap_prepaid_saldo_awal` s
-                    WHERE s.no_bankout = x.no_bankout AND s.no_coa = x.no_coa);
+SET @urut := (SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(no_reg, '/', -1) AS UNSIGNED)), 0)
+                FROM ap_prepaid_reg_h
+               WHERE no_reg LIKE CONCAT('PAR/NAG/', @mmyy, '/%'));
+
+INSERT INTO `ap_prepaid_reg_h`
+  (`no_reg`, `reg_date`, `no_bankout`, `sumber`, `bankout_date`, `reff_doc`,
+   `profit_center`, `no_coa`, `curr`, `rate`, `amount`, `amount_idr`,
+   `start_date`, `end_date`, `days`, `status`, `keterangan`,
+   `create_by`, `create_date`)
+SELECT CONCAT('PAR/NAG/', @mmyy, '/', LPAD(@urut := @urut + 1, 5, '0')),
+       @reg_tgl, d.no_bankout, 'SALDO AWAL', j.tgl, j.pv,
+       j.pc, d.no_coa, j.curr, j.rate,
+       ROUND(d.sisa_idr / IF(j.rate > 0, j.rate, 1), 2), d.sisa_idr,
+       d.start_date, d.end_date, DATEDIFF(d.end_date, d.start_date) + 1,
+       'Post', COALESCE(NULLIF(TRIM(d.keterangan), ''), j.ket),
+       @oleh, NOW()
+  FROM (
+          SELECT 'BK/BCA1979/NAG/0926/00188' no_bankout, '1.51.01' no_coa,
+                 237437214.25 sisa_idr, '2026-12-01' start_date, '2027-09-30' end_date,
+                 '' keterangan
+    UNION ALL SELECT 'BK/BCA1979/NAG/0626/00085', '1.51.01',
+                 4500000.00, '2026-12-01', '2027-05-31', 'HOSTING 10 GB'
+       ) d
+  JOIN (
+          SELECT no_journal, no_coa, MIN(tgl_journal) tgl,
+                 COALESCE(MAX(reff_doc), '') pv, COALESCE(MAX(profit_center), 'NAG') pc,
+                 COALESCE(MAX(curr), 'IDR') curr, COALESCE(MAX(rate), 1) rate,
+                 GROUP_CONCAT(DISTINCT keterangan SEPARATOR ' | ') ket
+            FROM tbl_list_journal
+           WHERE no_journal LIKE 'BK/%' AND debit_idr > 0 AND status <> 'Cancel'
+           GROUP BY no_journal, no_coa
+       ) j ON j.no_journal = d.no_bankout AND j.no_coa = d.no_coa
+ WHERE NOT EXISTS (SELECT 1 FROM `ap_prepaid_reg_h` r
+                    WHERE r.no_bankout = d.no_bankout AND r.no_coa = d.no_coa
+                      AND r.status <> 'Cancel')
+ ORDER BY d.no_coa, d.no_bankout;
 */
 
 /* ===========================================================================
-   PEMERIKSAAN 1 - NOMOR YANG TIDAK KETEMU DI JURNAL
+   DAFTAR 2 - RINCIAN BEBAN.  ISI DI SINI, LALU HAPUS KOMENTARNYA.
 
-   Harus 0 baris. Yang muncul di sini salah ketik nomornya, atau COA-nya
-   bukan COA yang didebit dokumen itu. Barisnya TIDAK dibuang diam-diam oleh
-   programnya - ia tetap tampil di layar dgn tanggal kosong supaya kelihatan
-   dan bisa dibetulkan - tapi lebih enak ketahuan di sini.
+   alloc_mode ditulis 'Amount' dan input_val = amount_idr: yang di-inject
+   memang nilai rupiah langsung, bukan persentase. Begitu dibuka di form Edit,
+   tampilannya pun Amount - sama dgn apa yang dinyatakan di sini.
    =========================================================================== */
-SELECT s.no_bankout, s.no_coa, s.amount_idr
-  FROM ap_prepaid_saldo_awal s
- WHERE NOT EXISTS (SELECT 1 FROM tbl_list_journal j
-                    WHERE j.no_journal = s.no_bankout
-                      AND j.no_coa     = s.no_coa
-                      AND j.debit_idr  > 0
-                      AND j.status    <> 'Cancel');
+
+/*
+INSERT INTO `ap_prepaid_reg_d`
+  (`no_reg`, `urut`, `coa_exp`, `no_cc`, `alloc_mode`, `input_val`,
+   `amount_idr`, `keterangan`)
+SELECT h.no_reg, a.urut, a.coa_exp, a.no_cc, 'Amount', a.amount_idr,
+       a.amount_idr, NULLIF(TRIM(a.keterangan), '')
+  FROM (
+          SELECT 'BK/BCA1979/NAG/0926/00188' no_bankout, '1.51.01' no_coa, 1 urut,
+                 '6.01.01' coa_exp, 'DEP11SUB001' no_cc, 237437214.25 amount_idr,
+                 '' keterangan
+    UNION ALL SELECT 'BK/BCA1979/NAG/0626/00085', '1.51.01', 1,
+                 '7.21.01', 'DEP07SUB001', 4500000.00, ''
+       ) a
+  JOIN `ap_prepaid_reg_h` h
+    ON h.no_bankout = a.no_bankout AND h.no_coa = a.no_coa
+   AND h.sumber = 'SALDO AWAL' AND h.status <> 'Cancel'
+ WHERE NOT EXISTS (SELECT 1 FROM `ap_prepaid_reg_d` x
+                    WHERE x.no_reg = h.no_reg AND x.urut = a.urut)
+ ORDER BY h.no_reg, a.urut;
+*/
 
 /* ===========================================================================
-   PEMERIKSAAN 2 - SISA TIDAK BOLEH MELEBIHI NILAI DOKUMEN
+   PEMERIKSAAN 1 - DOKUMEN YANG TIDAK MASUK
 
-   Harus 0 baris. Sisa yang lebih besar dari nilai dokumennya pasti salah
-   ketik - tidak mungkin tersisa lebih banyak daripada yang pernah dibayar.
+   Harus 0 baris. Yang muncul di sini: nomor Bank Out salah ketik, COA-nya
+   bukan COA yang didebit dokumen itu, atau dokumennya sudah punya registrasi
+   hidup. Bandingkan jumlah baris DAFTAR 1 dgn jumlah baris yang benar-benar
+   masuk - inilah selisihnya.
    =========================================================================== */
-SELECT s.no_bankout, s.no_coa,
-       s.amount_idr                       sisa,
-       ROUND(SUM(j.debit_idr), 2)         nilai_dokumen
-  FROM ap_prepaid_saldo_awal s
-  JOIN tbl_list_journal j
-    ON j.no_journal = s.no_bankout AND j.no_coa = s.no_coa
-   AND j.debit_idr > 0 AND j.status <> 'Cancel'
- GROUP BY s.no_bankout, s.no_coa, s.amount_idr
-HAVING s.amount_idr > ROUND(SUM(j.debit_idr), 2) + 0.01;
+SELECT 'kepala masuk' bagian, COUNT(*) baris
+  FROM ap_prepaid_reg_h WHERE sumber = 'SALDO AWAL' AND status <> 'Cancel'
+UNION ALL
+SELECT 'rincian masuk', COUNT(*)
+  FROM ap_prepaid_reg_d d
+  JOIN ap_prepaid_reg_h h ON h.no_reg = d.no_reg
+ WHERE h.sumber = 'SALDO AWAL' AND h.status <> 'Cancel';
 
 /* ===========================================================================
-   PENGENDALI - JALANKAN SESUDAH MENG-INSERT
+   PEMERIKSAAN 2 - RINCIAN HARUS PAS DENGAN KEPALANYA
+
+   Harus 0 baris. Kalau ada yang muncul, jurnal amortisasinya nanti TIDAK
+   akan menghabiskan saldo prepaid-nya - dan itu baru ketahuan berbulan-bulan
+   kemudian. Betulkan rinciannya, jangan kepalanya.
+   =========================================================================== */
+SELECT h.no_reg, h.no_bankout, h.no_coa,
+       h.amount_idr                              kepala,
+       ROUND(COALESCE(SUM(d.amount_idr), 0), 2)  rincian,
+       ROUND(h.amount_idr - COALESCE(SUM(d.amount_idr), 0), 2) selisih
+  FROM ap_prepaid_reg_h h
+  LEFT JOIN ap_prepaid_reg_d d ON d.no_reg = h.no_reg
+ WHERE h.sumber = 'SALDO AWAL' AND h.status <> 'Cancel'
+ GROUP BY h.no_reg, h.no_bankout, h.no_coa, h.amount_idr
+HAVING ABS(h.amount_idr - COALESCE(SUM(d.amount_idr), 0)) >= 0.01;
+
+/* ===========================================================================
+   PEMERIKSAAN 3 - COST CENTER YANG TIDAK SAH
+
+   Harus 0 baris. Aturannya sama dgn form Create: COA beban wajib cost center,
+   cost center harus segrup dgn COA itu, se-profit center dgn dokumennya, dan
+   berstatus Active. Form memeriksanya di server; yang di-inject lewat SQL
+   melewati pemeriksaan itu, jadi diperiksa di sini.
+   =========================================================================== */
+SELECT h.no_reg, d.urut, d.coa_exp, d.no_cc,
+       COALESCE(cc.group2, '(cost center tidak ada)') group2,
+       COALESCE(cc.status, '-')                      status_cc,
+       COALESCE(cc.id_pc, '-')                       id_pc_cc,
+       h.profit_center                               pc_dokumen
+  FROM ap_prepaid_reg_d d
+  JOIN ap_prepaid_reg_h h  ON h.no_reg  = d.no_reg
+  LEFT JOIN b_master_cc cc ON cc.no_cc  = d.no_cc
+  LEFT JOIN mastercoa_v2 c ON c.no_coa  = d.coa_exp
+ WHERE h.sumber = 'SALDO AWAL' AND h.status <> 'Cancel'
+   AND (   cc.no_cc IS NULL
+        OR cc.status <> 'Active'
+        OR cc.id_pc <> h.profit_center
+        OR c.no_coa IS NULL
+        OR NOT (   (c.support_gen_adm = 'Y' AND cc.group2 = 'SUPPORTING GENERAL & ADMINISTRATION')
+                OR (c.support_prod    = 'Y' AND cc.group2 = 'SUPPORTING PRODUCTION')
+                OR (c.prod            = 'Y' AND cc.group2 = 'PRODUCTION')
+                OR (c.support_sell    = 'Y' AND cc.group2 = 'SUPPORTING SELLING')));
+
+/* ===========================================================================
+   PEMERIKSAAN 4 - RENTANG AMORTISASI
+
+   Harus 0 baris. Yang dicari: tanggal kosong, akhir sebelum awal, rentang
+   lebih dari 10 tahun (batas yang sama dipakai form), dan start_date yang
+   TIDAK sama dgn cut-off - yang terakhir bukan salah, tapi perlu disengaja.
+   =========================================================================== */
+SELECT no_reg, no_bankout, no_coa, start_date, end_date, days,
+       CASE WHEN start_date IS NULL OR end_date IS NULL THEN 'tanggal kosong'
+            WHEN end_date < start_date                  THEN 'akhir sebelum awal'
+            WHEN DATEDIFF(end_date, start_date) + 1 > 3660 THEN 'lebih dari 10 tahun'
+            WHEN days <> DATEDIFF(end_date, start_date) + 1 THEN 'kolom days tidak cocok'
+            ELSE 'start_date bukan tanggal cut-off' END sebabnya
+  FROM ap_prepaid_reg_h
+ WHERE sumber = 'SALDO AWAL' AND status <> 'Cancel'
+   AND (start_date IS NULL OR end_date IS NULL
+        OR end_date < start_date
+        OR DATEDIFF(end_date, start_date) + 1 > 3660
+        OR days <> DATEDIFF(end_date, start_date) + 1
+        OR start_date <> @cut);
+
+/* ===========================================================================
+   PENGENDALI - JUMLAHNYA HARUS SAMA DENGAN BUKU BESAR
 
    selisih_harus_nol WAJIB 0,00 untuk ketiga COA sebelum menu ini dipakai
    bekerja. Selama belum nol, Sub Ledger memang akan beda sebesar selisih itu
-   dari buku besar - dan itu bukan kesalahan laporan, melainkan daftar saldo
-   awal yang belum lengkap. Kalau selisihnya memang saldo yang bukan dari
-   Bank Out (lihat Pembantu 4), itu keputusan tersendiri - catat, jangan
-   dipaksa nol dgn angka karangan.
+   dari buku besar - itu daftar yang belum lengkap, bukan laporan yang salah.
+   Kalau selisihnya memang saldo yang bukan dari Bank Out (Pembantu 4), itu
+   keputusan tersendiri - catat, jangan dipaksa nol dgn angka karangan.
    =========================================================================== */
 SELECT g.no_coa,
        ROUND(g.gl, 2)                              buku_besar,
        ROUND(COALESCE(s.saldo_awal, 0), 2)         saldo_awal_terdaftar,
-       COALESCE(s.n, 0)                            jumlah_baris,
+       COALESCE(s.n, 0)                            jumlah_dokumen,
        ROUND(g.gl - COALESCE(s.saldo_awal, 0), 2)  selisih_harus_nol
   FROM (SELECT no_coa, SUM(debit_idr - credit_idr) gl
           FROM tbl_list_journal
@@ -265,36 +411,37 @@ SELECT g.no_coa,
            AND tgl_journal < @cut
          GROUP BY no_coa) g
   LEFT JOIN (SELECT no_coa, COUNT(*) n, SUM(amount_idr) saldo_awal
-               FROM ap_prepaid_saldo_awal
-              WHERE status = 'Open'
+               FROM ap_prepaid_reg_h
+              WHERE sumber = 'SALDO AWAL' AND status <> 'Cancel'
               GROUP BY no_coa) s ON s.no_coa = g.no_coa
  ORDER BY g.no_coa;
 
 /* ===========================================================================
-   MEMBETULKAN BARIS YANG SALAH
+   MEMBETULKAN YANG SALAH
 
-   Selama BELUM didaftarkan (tidak ada baris di ap_prepaid_reg_h dgn
-   no_bankout + no_coa itu), barisnya bebas diubah atau dibuang:
+   Selama JURNALNYA BELUM TERBIT, cara paling bersih membuang satu dokumen
+   adalah menghapus kedua barisnya:
 
-     UPDATE ap_prepaid_saldo_awal
-        SET amount_idr = 123456789.00
-      WHERE no_bankout = 'BK/BCA1979/NAG/0926/00188' AND no_coa = '1.51.01';
+     DELETE d FROM ap_prepaid_reg_d d JOIN ap_prepaid_reg_h h ON h.no_reg = d.no_reg
+      WHERE h.sumber = 'SALDO AWAL' AND h.no_bankout = 'BK/...' AND h.no_coa = '1.51.01';
+     DELETE FROM ap_prepaid_reg_h
+      WHERE sumber = 'SALDO AWAL' AND no_bankout = 'BK/...' AND no_coa = '1.51.01';
 
-     DELETE FROM ap_prepaid_saldo_awal
-      WHERE no_bankout = 'BK/BCA1979/NAG/0926/00188' AND no_coa = '1.51.01';
+   KALAU JURNALNYA SUDAH TERBIT, jangan dihapus lewat SQL - jurnalnya akan
+   tertinggal dan bebannya jalan terus tanpa induk. Pakai menu Registration:
+   Edit untuk membetulkan nilai/rentang/pembagian (jurnalnya dibangun ulang
+   sendiri), atau Cancel untuk membatalkan seluruhnya (jurnalnya disalin ke
+   tabel dokumen batal lalu dihapus). Keduanya menolak kalau ada baris jurnal
+   yang sudah masuk periode tutup - itu memang maksudnya.
 
-   Kalau SUDAH didaftarkan, jangan sentuh barisnya - betulkan lewat menu
-   Registration (Edit), karena di situlah angka yang benar-benar dipakai
-   jurnal amortisasi harian. Daftar mana yang sudah terpakai:
+   Melihat apa yang sudah masuk:
 
-     SELECT s.no_bankout, s.no_coa, s.amount_idr, r.no_reg, r.status, r.sumber
-       FROM ap_prepaid_saldo_awal s
-       LEFT JOIN ap_prepaid_reg_h r
-              ON r.no_bankout = s.no_bankout AND r.no_coa = s.no_coa
-             AND r.status <> 'Cancel'
-      ORDER BY s.no_coa, s.no_bankout;
-
-   Baris yang terlanjur di-inject padahal tidak seharusnya ada, tapi tidak
-   enak dihapus karena sudah dilihat orang: beri status 'Void'. Ia langsung
-   hilang dari dropdown, kartu dan laporan, tapi jejaknya tetap ada.
+     SELECT h.no_reg, h.no_bankout, h.no_coa, h.amount_idr, h.start_date,
+            h.end_date, h.status, COUNT(d.id) baris_rincian
+       FROM ap_prepaid_reg_h h
+       LEFT JOIN ap_prepaid_reg_d d ON d.no_reg = h.no_reg
+      WHERE h.sumber = 'SALDO AWAL'
+      GROUP BY h.no_reg, h.no_bankout, h.no_coa, h.amount_idr, h.start_date,
+               h.end_date, h.status
+      ORDER BY h.no_coa, h.no_bankout;
    =========================================================================== */

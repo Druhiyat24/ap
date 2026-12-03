@@ -180,20 +180,6 @@ if ($doc === '' || $coa === '') { jawab(false, 'Bank Out number is required.'); 
 $d = ppd_esc($conn1, $doc);
 $c = ppd_esc($conn1, $coa);
 
-/* ------------------------------------------------------------ SUMBER MANA
-   Dua sumber yang sah, dan KEDUANYA Bank Out: dokumen sesudah cut-off
-   (jalur biasa) dan dokumen lama yang sisanya dinyatakan akuntansi di
-   ap_prepaid_saldo_awal. Yang menentukan sumbernya BUKAN nomornya melainkan
-   ada-tidaknya barisnya di tabel saldo awal.
-
-   Karena dua-duanya Bank Out, seluruh keterangannya dibaca dari query jurnal
-   yang SAMA di bawah ini - tanggal, PV, profit center, mata uang, kurs,
-   uraian. Yang membedakan saldo awal cuma NILAINYA: bukan nilai dokumen
-   penuh melainkan sisanya. Jadi penggantinya satu blok kecil sesudah query,
-   bukan cabang sendiri. */
-$sa = ppd_sa_satu($conn1, $doc, $coa);
-$sumber = ($sa !== null) ? 'SALDO AWAL' : 'BANKOUT';
-
 /* --------------------------------------------------------- SUMBER DI JURNAL
    Nilainya dibaca ULANG dari jurnal, tidak dipercayakan ke layar. Kalau
    dokumennya tidak ada / tidak mendebit COA itu, berhenti di sini. */
@@ -221,30 +207,6 @@ if (!$src || $src['amt_idr'] === null || (float)$src['amt_idr'] <= 0) {
     jawab(false, 'That Bank Out number has no prepaid line in the journal.');
 }
 
-/* ---------------------------------------------- SALDO AWAL: NILAINYA DIGANTI
-   Yang dipakai SISA-nya, bukan nilai dokumen penuh. Nilai OCY-nya ikut
-   diganti - kalau akuntansi tidak mengisinya, dihitung dari sisa rupiah
-   dibagi kurs dokumen itu sendiri, bukan kurs hari ini.
-
-   Keterangan diganti HANYA kalau catatan penggantinya diisi. Kosong berarti
-   keterangan jurnalnya sudah cukup menjelaskan, dan itu yang lebih sering. */
-if ($sa !== null) {
-    if ($sa['status'] !== 'Open') {
-        jawab(false, 'That opening balance is no longer available (status <b>'
-                   . htmlspecialchars($sa['status']) . '</b>).');
-    }
-    $sisa = round((float)$sa['amount_idr'], 2);
-    if ($sisa <= 0) { jawab(false, 'That opening balance has no remaining amount.'); }
-
-    $rate_dok = (float)$src['rate'];
-    if ($rate_dok <= 0) { $rate_dok = 1; }
-
-    $src['amt_idr'] = $sisa;
-    $src['amt']     = ((float)$sa['amount'] > 0) ? (float)$sa['amount']
-                                                 : round($sisa / $rate_dok, 2);
-    if (trim((string)$sa['keterangan']) !== '') { $src['ket'] = $sa['keterangan']; }
-}
-
 $amt_idr = round((float)$src['amt_idr'], 2);
 $pc      = $src['pc'];
 
@@ -256,8 +218,7 @@ $q = mysqli_query($conn1,
       WHERE no_bankout = '$d' AND no_coa = '$c' AND status <> 'Cancel' LIMIT 1");
 $ada = $q ? mysqli_fetch_assoc($q) : null;
 if ($ada && $ada['no_reg'] !== $no_reg) {
-    jawab(false, 'This ' . ($sumber === 'SALDO AWAL' ? 'opening balance' : 'Bank Out')
-               . ' and prepaid COA are already registered as <b>'
+    jawab(false, 'This Bank Out and prepaid COA are already registered as <b>'
                . htmlspecialchars($ada['no_reg']) . '</b>.');
 }
 
@@ -288,13 +249,17 @@ $tglb = $src['tgl'] ? "'" . ppd_esc($conn1, $src['tgl']) . "'" : 'NULL';
 $pvb  = "'" . ppd_esc($conn1, $src['pv']) . "'";
 $gagal = '';
 
-/* Potongan SET/VALUES kolom `sumber`. Ditulis sbg potongan, bukan ditanam
-   di query-nya, karena kolomnya baru ada sesudah migrasi 3 Des 2026
-   dijalankan - di basis data yang belum, kolomnya dilewati dan registrasi
-   Bank Out tetap tersimpan seperti biasa. */
-$sm_set = ppd_sa_siap($conn1) ? " sumber='" . ppd_esc($conn1, $sumber) . "'," : '';
+/* Potongan SET/VALUES kolom `sumber`, SELALU 'BANKOUT' di sini: yang lewat
+   layar ini memang selalu Bank Out sejak cut-off. Saldo awal ber-sumber
+   'SALDO AWAL' ditulis langsung ke tabelnya lewat SQL, tidak pernah lewat
+   berkas ini.
+
+   Ditulis sbg potongan, bukan ditanam di query-nya, karena kolomnya baru ada
+   sesudah migrasi 3 Des 2026 dijalankan - di basis data yang belum, kolomnya
+   dilewati dan registrasi tetap tersimpan seperti biasa. */
+$sm_set = ppd_sa_siap($conn1) ? " sumber='BANKOUT'," : '';
 $sm_kol = ppd_sa_siap($conn1) ? ' sumber,' : '';
-$sm_val = ppd_sa_siap($conn1) ? " '" . ppd_esc($conn1, $sumber) . "'," : '';
+$sm_val = ppd_sa_siap($conn1) ? " 'BANKOUT'," : '';
 
 if ($no_reg !== '') {
     /* ---- UBAH ---- */

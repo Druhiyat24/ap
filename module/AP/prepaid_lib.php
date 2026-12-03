@@ -43,14 +43,28 @@ if (!defined('PPD_AWALAN')) { define('PPD_AWALAN', 'PAR'); }
 
 /* Bank Out sebelum tanggal ini TIDAK ditawarkan untuk didaftarkan.
 
-   Diputuskan pemakai 27 Nov 2026 sbg batas uji coba, dan akan BERUBAH begitu
-   saldo awal di-inject ("mungkin pas live server akan beda lagi"). Karena itu
-   ditaruh di satu tetapan - jangan disebar ke query mana pun.
+   1 DESEMBER 2026 - diputuskan pemakai 3 Des 2026, menggantikan 1 Nov yang
+   dipasang 27 Nov sbg batas uji coba. Dipisahkan ke satu tetapan supaya bisa
+   digeser sekali tanpa menyentuh query mana pun.
 
-   PERANGKAPNYA: sampai 27 Nov 2026 belum ada satu pun Bank Out yang mendebit
-   COA prepaid sesudah tanggal ini (yang terakhir 22 Okt 2026), jadi dgn nilai
-   ini daftar calon di form Create akan KOSONG. Itu bukan kerusakan. */
-if (!defined('PPD_CUT_OFF')) { define('PPD_CUT_OFF', '2026-11-01'); }
+   ARTINYA: dokumen yang dibayar MULAI 1 Des 2026 diurus menu ini - amortisasi
+   hariannya dibuat sistem. Yang dibayar sebelum itu jadi SALDO AWAL (tabel
+   ap_prepaid_saldo_awal), dan amortisasinya tetap seperti selama ini.
+
+   DUA HAL YANG HARUS BERGESER BERSAMA kalau tanggal ini diubah lagi:
+     1. nilai saldo awal di ap_prepaid_saldo_awal - harus sisa saldo per
+        SEHARI SEBELUM tanggal ini;
+     2. amortisasi tangan bulan terakhir sebelum tanggal ini harus SUDAH
+        diposting. Kalau belum, saldo awalnya kebesaran sebesar amortisasi
+        bulan itu.
+
+   Diperiksa ke produksi 3 Des 2026: amortisasi November 2026 BELUM diposting
+   (0 baris kredit ke 1.51.xx sepanjang Nov), jadi saldo per 30 Nov masih
+   Rp 629.421.631,38 - angka itu akan turun begitu GM November dibuat, dan
+   saldo awal harus memakai angka SESUDAHNYA. Calon Bank Out sesudah cut-off
+   ini sudah ada satu: BK/BCA1979/NAG/1226/00044 (3 Des 2026, 1.51.99,
+   Rp 3.000.000). */
+if (!defined('PPD_CUT_OFF')) { define('PPD_CUT_OFF', '2026-12-01'); }
 
 /* Jenis jurnalnya SENGAJA memakai tulisan yang sudah ada sejak Januari 2023
    (termasuk ejaan 'AMORTISASION'-nya) supaya jurnal yang dibuat menu ini masuk
@@ -347,228 +361,91 @@ function ppd_asal($conn, $doc, $coa)
 /* -------------------------------------------------------------------------
    SALDO AWAL (OPENING BALANCE)
 
-   Sumber registrasi KEDUA, di samping Bank Out. Isinya BANK OUT LAMA - yang
-   dibayar sebelum cut-off dan masih punya sisa saldo di buku besar. Lihat
-   penjelasan panjangnya di db_migrate_LIVE_20261203_prepaid_saldo_awal.sql.
+   Bank Out yang dibayar SEBELUM cut-off dan masih bersisa di buku besar.
+   Dokumen seperti itu tidak bisa lewat form Create - yang ditawarkan di sana
+   hanya dokumen mulai tanggal cut-off, dan nilainya pun dibaca penuh dari
+   jurnal, padahal yang boleh didaftarkan cuma SISA-nya.
 
-   TABELNYA CUMA MENYATAKAN DUA HAL: dokumen mana (nomor Bank Out x COA
-   prepaid) dan berapa SISA-nya. Semua keterangan lain - tanggal, PV, profit
-   center, mata uang, kurs, uraian - DIBACA DARI JURNAL BANK OUT-NYA, query
-   yang sama persis dipakai calon Bank Out biasa. Jadi tidak ada satu angka
-   pun yang tersimpan dua kali, dan tidak ada yang bisa melenceng diam-diam.
+   SALDO AWAL BUKAN BENTUK DATA TERSENDIRI. Ia registrasi biasa, ditulis
+   langsung ke ap_prepaid_reg_h / ap_prepaid_reg_d lewat SQL
+   (db_inject_LIVE_20261203_prepaid_saldo_awal.sql), bukan lewat layar.
+   Pembedanya satu kolom: sumber = 'SALDO AWAL'.
 
-   TIDAK ADA JADWAL DI SINI. Start & End amortisasi diisi waktu MENDAFTARKAN,
-   di form Create, sama seperti Bank Out biasa - diminta pemakai 3 Des 2026
-   ("tidak ada start date end date kan ini untuk di regis").
+   KEPUTUSAN PEMAKAI 3 Des 2026, dua langkah di hari yang sama. Mula-mula
+   saldo awal punya tabel sendiri dan ditawarkan di form Create untuk
+   didaftarkan; lalu "saldo awal tanpa regis lagi" sementara amortisasinya
+   tetap dibuat sistem. Begitu dua syarat itu digabung, isinya jadi sama
+   persis dengan registrasi - dokumen, COA, nilai, rentang, pembagian cost
+   center - jadi tabel keduanya dibuang.
 
-   Daftarnya di-inject akuntansi lewat SQL, TIDAK ada form-nya. Itu disengaja:
-   isinya ditulis sekali seumur umur menu ini (sekali lagi kalau cut-off-nya
-   bergeser waktu live), dan nilainya harus dicocokkan dulu dgn saldo buku
-   besar per COA - pekerjaan yang lebih aman dilakukan dgn satu berkas SQL
-   yang bisa diperiksa ulang daripada diketik baris demi baris di layar.
+   HASILNYA: seluruh mesin yang sudah ada langsung bekerja untuknya tanpa satu
+   baris kode pun ditambah - jurnal amortisasi harian, Amortization Schedule,
+   Sub Ledger, Edit, Cancel. Yang tersisa di bawah ini cuma dua fungsi untuk
+   KARTU di menu List; sisanya memang tidak perlu ada.
    ------------------------------------------------------------------------- */
 
-/* Penjaga: migrasi saldo awalnya sudah dijalankan belum.
+/* Penjaga: kolom penandanya sudah ada belum (migrasi 3 Des 2026).
 
-   Diperiksa DUA-DUANYA - tabel barunya dan kolom ap_prepaid_reg_h.sumber -
-   karena keduanya dibuat berkas yang sama. Kalau salah satu belum ada,
-   seluruh bagian saldo awal diam: dropdown Create kembali cuma Bank Out,
-   kartunya tidak muncul, dan Sub Ledger seperti sebelumnya. Jadi kode ini
-   aman dipasang lebih dulu daripada migrasinya. */
+   Kalau belum, seluruh bagian saldo awal diam: kartunya tidak muncul dan
+   seluruh registrasi dihitung sbg Bank Out - dan itu memang benar, karena
+   tanpa kolom itu belum ada satu pun saldo awal yang bisa di-inject. Jadi
+   kode ini aman dipasang lebih dulu daripada migrasinya. */
 function ppd_sa_siap($conn)
 {
     static $siap = null;
     if ($siap !== null) return $siap;
 
-    $siap = false;
-    $q = mysqli_query($conn, "SHOW TABLES LIKE 'ap_prepaid_saldo_awal'");
-    if (!$q || !mysqli_num_rows($q)) { return $siap; }
     $q = mysqli_query($conn, "SHOW COLUMNS FROM ap_prepaid_reg_h LIKE 'sumber'");
-    if (!$q || !mysqli_num_rows($q)) { return $siap; }
-
-    $siap = true;
+    $siap = ($q && mysqli_num_rows($q) > 0);
     return $siap;
 }
 
-/* "Saldo awal ini BELUM punya registrasi yang hidup."
-   Satuannya (Bank Out x COA prepaid), sama dgn ppd_belum_regis(). */
-function ppd_sa_belum_regis($alias = 's')
-{
-    return " AND NOT EXISTS (SELECT 1 FROM ap_prepaid_reg_h r
-                              WHERE r.no_bankout = $alias.no_bankout
-                                AND r.no_coa     = $alias.no_coa
-                                AND r.status    <> 'Cancel')";
-}
+/* Daftar registrasi saldo awal yang hidup. Dipakai kartu di menu List dan
+   modal di balik kartunya.
 
-/* Satu baris saldo awal apa adanya, status apa pun. Dipakai sisi server waktu
-   menyimpan - sisanya dibaca ULANG dari sini, tidak dipercayakan ke layar,
-   persis seperti nilai Bank Out dibaca ulang dari jurnal. */
-function ppd_sa_satu($conn, $no_bankout, $no_coa)
-{
-    if (!ppd_sa_siap($conn)) { return null; }
-    $d = ppd_esc($conn, $no_bankout);
-    $c = ppd_esc($conn, $no_coa);
-    $q = mysqli_query($conn,
-        "SELECT * FROM ap_prepaid_saldo_awal
-          WHERE no_bankout = '$d' AND no_coa = '$c' LIMIT 1");
-    return $q ? mysqli_fetch_assoc($q) : null;
-}
-
-/* Badan query saldo awal - DITULIS SEKALI, dipakai dropdown Create, kartu di
-   menu List, modal di balik kartunya, dan Sub Ledger. Kalau tiap pemakainya
-   menulis join-nya sendiri, satu syarat yang lupa disamakan cukup untuk
-   membuat kartu dan laporan bercerita lain.
-
-   LEFT JOIN, bukan INNER: kalau nomor Bank Out yang di-inject ternyata tidak
-   ada di jurnal (salah ketik), barisnya TETAP muncul dgn tanggal kosong dan
-   nilai apa adanya - supaya kelihatan dan bisa dibetulkan. Kalau dibuang
-   diam-diam, yang terjadi cuma "angkanya kurang" tanpa sebab yang bisa
-   ditunjuk. Pemeriksaannya ada di berkas inject (query "tidak ketemu di
-   jurnal"). */
-function ppd_sa_sql($conn, $where)
-{
-    return "SELECT s.no_bankout, s.no_coa,
-                   s.amount_idr sisa_idr, s.amount sisa_ocy,
-                   COALESCE(s.keterangan, '') ket_sa,
-                   MIN(j.tgl_journal)                       tgl,
-                   COALESCE(MAX(j.reff_doc), '')            pv,
-                   COALESCE(MAX(j.profit_center), '')       pc,
-                   COALESCE(MAX(j.curr), 'IDR')             curr,
-                   COALESCE(MAX(j.rate), 1)                 rate,
-                   COALESCE(SUM(j.debit_idr), 0)            penuh_idr,
-                   COALESCE(GROUP_CONCAT(DISTINCT j.keterangan SEPARATOR ' | '), '') ket_j
-              FROM ap_prepaid_saldo_awal s
-              LEFT JOIN tbl_list_journal j
-                     ON j.no_journal = s.no_bankout
-                    AND j.no_coa     = s.no_coa
-                    AND j.debit_idr  > 0
-                    AND j.status    <> 'Cancel'
-             WHERE $where
-             GROUP BY s.no_bankout, s.no_coa, s.amount_idr, s.amount, s.keterangan
-             ORDER BY s.no_coa, MIN(j.tgl_journal), s.no_bankout";
-}
-
-/* Membereskan satu baris hasil ppd_sa_sql() jadi bentuk yang dipakai layar.
-
-   Dua hal dihitung di sini supaya tidak ada pemanggil yang menghitungnya
-   sendiri-sendiri: nilai OCY (kalau tidak diisi, sisa rupiah dibagi kurs
-   jurnalnya) dan keterangan (catatan pengganti kalau ada, kalau tidak
-   keterangan jurnalnya). */
-function ppd_sa_bereskan($r)
-{
-    $rate = (float)$r['rate'];
-    if ($rate <= 0) { $rate = 1; }
-
-    $sisa_idr = (float)$r['sisa_idr'];
-    $sisa_ocy = (float)$r['sisa_ocy'];
-    if ($sisa_ocy <= 0) { $sisa_ocy = round($sisa_idr / $rate, 2); }
-
-    $ket = trim($r['ket_sa']) !== '' ? $r['ket_sa'] : $r['ket_j'];
-
-    return array(
-        'no_bankout' => $r['no_bankout'],
-        'no_coa'     => $r['no_coa'],
-        'tgl'        => $r['tgl'],
-        'pv'         => $r['pv'],
-        'pc'         => $r['pc'],
-        'curr'       => $r['curr'],
-        'rate'       => $rate,
-        'sisa_idr'   => $sisa_idr,
-        'sisa_ocy'   => $sisa_ocy,
-        'penuh_idr'  => (float)$r['penuh_idr'],
-        'keterangan' => $ket,
-    );
-}
-
-/* Calon untuk dropdown Create: status Open dan belum didaftarkan.
-
-   $kecuali = dokumen milik registrasi yang sedang DIEDIT - tanpa itu
-   pilihannya sendiri hilang begitu form edit dibuka. Pola yang sama dipakai
-   query Bank Out di form-nya. Statusnya SENGAJA tidak diperiksa di jalan
-   kedua: kalau sebuah saldo awal di-Void sesudah terlanjur didaftarkan, form
-   edit registrasinya harus tetap bisa dibuka. Yang tidak boleh adalah
-   menawarkannya sbg pilihan BARU, dan itu dijaga jalan pertama. */
-function ppd_sa_calon($conn, $kecuali_doc = '', $kecuali_coa = '')
-{
-    $out = array();
-    if (!ppd_sa_siap($conn)) { return $out; }
-
-    $w = "(s.status = 'Open'" . ppd_sa_belum_regis('s') . ")";
-    if ($kecuali_doc !== '' && $kecuali_coa !== '') {
-        $w .= " OR (s.no_bankout = '" . ppd_esc($conn, $kecuali_doc) . "'
-                    AND s.no_coa = '" . ppd_esc($conn, $kecuali_coa) . "')";
-    }
-
-    $q = mysqli_query($conn, ppd_sa_sql($conn, "($w)"));
-    while ($q && $r = mysqli_fetch_assoc($q)) { $out[] = ppd_sa_bereskan($r); }
-    return $out;
-}
-
-/* Seluruh saldo awal yang hidup (status Open), lengkap dgn nomor registrasinya
-   kalau sudah didaftarkan.
-
-   $f boleh memuat 'coa' dan 'belum' (TRUE = hanya yang belum didaftarkan).
-   Nomor registrasinya dicari TERPISAH, bukan ikut di-join: query induknya
-   sudah ber-GROUP BY, dan satu join lagi di situ gampang melipatgandakan
-   nilainya tanpa kelihatan. */
+   $f boleh memuat 'coa'. TIDAK ada saringan tanggal - lihat ppd_sa_ringkas(). */
 function ppd_sa_daftar($conn, $f = array())
 {
     $out = array();
     if (!ppd_sa_siap($conn)) { return $out; }
 
-    $w = "s.status = 'Open'";
-    if (!empty($f['coa'])) { $w .= " AND s.no_coa = '" . ppd_esc($conn, $f['coa']) . "'"; }
-    if (!empty($f['belum'])) { $w .= ppd_sa_belum_regis('s'); }
+    $w = "status = 'Post' AND sumber = 'SALDO AWAL'";
+    if (!empty($f['coa'])) { $w .= " AND no_coa = '" . ppd_esc($conn, $f['coa']) . "'"; }
 
-    $q = mysqli_query($conn, ppd_sa_sql($conn, $w));
-    while ($q && $r = mysqli_fetch_assoc($q)) { $out[] = ppd_sa_bereskan($r); }
-    if (!count($out)) { return $out; }
-
-    /* Nomor registrasinya - satu query untuk seluruh daftar. */
-    $punya = array();
     $q = mysqli_query($conn,
-        "SELECT no_bankout, no_coa, no_reg
+        "SELECT no_reg, reg_date, no_bankout, bankout_date, no_coa,
+                COALESCE(reff_doc, '') reff_doc, COALESCE(profit_center, '') profit_center,
+                curr, rate, amount, amount_idr, start_date, end_date, days,
+                COALESCE(keterangan, '') keterangan
            FROM ap_prepaid_reg_h
-          WHERE status <> 'Cancel'");
+          WHERE $w
+          ORDER BY no_coa, bankout_date, no_reg");
     while ($q && $r = mysqli_fetch_assoc($q)) {
-        $punya[$r['no_bankout'] . '|' . $r['no_coa']] = $r['no_reg'];
+        $r['rate']       = (float)$r['rate'];
+        $r['amount']     = (float)$r['amount'];
+        $r['amount_idr'] = (float)$r['amount_idr'];
+        $r['days']       = (int)$r['days'];
+        $out[] = $r;
     }
-    foreach ($out as $k => $r) {
-        $kunci = $r['no_bankout'] . '|' . $r['no_coa'];
-        $out[$k]['no_reg'] = isset($punya[$kunci]) ? $punya[$kunci] : '';
-    }
-
     return $out;
 }
 
-/* Angka kartu Opening Balance: jumlahnya, yang sudah didaftarkan, dan yang
-   belum.
+/* Angka kartu Opening Balance: berapa dokumen dan berapa nilainya.
 
    TIDAK IKUT SARINGAN TANGGAL, dan itu disengaja. Saldo awal adalah POSISI
-   pada satu tanggal (cut-off), bukan arus di dalam sebuah rentang - kalau
-   ikut disaring, ia selalu kosong di tampilan bawaan (bulan ini) karena
-   seluruh tanggal dokumennya ada di periode lalu. Yang berpindah mengikuti
-   tanggal registrasi tetap kartu Registered, seperti sebelumnya. */
+   yang dibawa dari periode lalu, bukan arus di dalam sebuah rentang - kalau
+   ikut disaring ia selalu kosong di tampilan bawaan (bulan berjalan), karena
+   tanggal registrasinya sekali seumur hidup dan tanggal dokumennya jauh lebih
+   tua lagi. Yang berpindah mengikuti tanggal tetap kartu Registered. */
 function ppd_sa_ringkas($conn)
 {
-    $out = array('n' => 0, 'nilai' => 0.0, 'n_reg' => 0, 'nilai_reg' => 0.0,
-                 'n_wait' => 0, 'nilai_wait' => 0.0);
+    $out = array('n' => 0, 'nilai' => 0.0);
 
     foreach (ppd_sa_daftar($conn) as $r) {
         $out['n']++;
-        $out['nilai'] += $r['sisa_idr'];
-        if ($r['no_reg'] !== '') {
-            $out['n_reg']++;
-            $out['nilai_reg'] += $r['sisa_idr'];
-        } else {
-            $out['n_wait']++;
-            $out['nilai_wait'] += $r['sisa_idr'];
-        }
+        $out['nilai'] += $r['amount_idr'];
     }
-
-    $out['nilai']      = round($out['nilai'], 2);
-    $out['nilai_reg']  = round($out['nilai_reg'], 2);
-    $out['nilai_wait'] = round($out['nilai_wait'], 2);
+    $out['nilai'] = round($out['nilai'], 2);
     return $out;
 }
 

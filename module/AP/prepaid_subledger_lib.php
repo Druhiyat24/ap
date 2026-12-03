@@ -42,18 +42,15 @@
                  sudah lewat, dikurangi amortisasi s/d sehari sebelum From,
                  ditambah adjustment sebelum From.
 
-   SALDO AWAL    Bank Out lama yang sisanya dinyatakan akuntansi
-                 (ap_prepaid_saldo_awal). Yang BELUM didaftarkan tampil sbg
-                 barisnya sendiri - Beginning sebesar sisa saldonya,
-                 Amortization nol, nomornya apa adanya. Yang SUDAH
-                 didaftarkan tampil sbg registrasi biasa, tidak dua kali.
-                 Tidak ada penanda apa pun - tanpa warna, tanpa tulisan
-                 tambahan (diminta pemakai 3 Des 2026: "tidak perlu ada
-                 keterangan row type dan tidak perlu diwarnai"). Yang
-                 mengurus mana yang belum dikerjakan menu Registration, bukan
-                 laporan ini. Tanpa baris yang belum didaftarkan, tabel ini
-                 akan kelihatan kurang sebesar seluruh saldo sebelum cut-off
-                 (per 31 Okt 2026: 628 juta) dibanding buku besar.
+   SALDO AWAL    Bank Out lama yang masih bersisa di cut-off. Di tabel ini
+                 ia TIDAK istimewa: isinya registrasi juga (ditulis lewat SQL,
+                 ber-sumber 'SALDO AWAL'), jadi ia ikut baris registrasi di
+                 atas apa adanya - Beginning, Amortization, Ending dihitung
+                 dgn rumus yang sama. Tidak ada penanda apa pun, tanpa warna
+                 dan tanpa tulisan tambahan (diminta pemakai 3 Des 2026:
+                 "tidak perlu ada keterangan row type dan tidak perlu
+                 diwarnai"). Begitu daftarnya di-inject lengkap, jumlah kolom
+                 Ending di sini cocok dgn saldo COA prepaid di buku besar.
 
    ----------------------------------------------------------------------------
    BELUM COCOK DGN BUKU BESAR - SETENGAH JALAN (3 Des 2026)
@@ -324,68 +321,6 @@ function psl_baris($conn, $dari, $sampai, $f = array())
             'adj_date'     => $aD['tgl'],
             'adj_ocy'      => round($aD['idr'] / $rate, 2), 'adj_idr' => round($aD['idr'], 2),
             'end_ocy'      => round($end_idr / $rate, 2),  'end_idr' => $end_idr,
-            'yatim'        => 0,
-        );
-    }
-
-    /* ---- SALDO AWAL YANG BELUM DIDAFTARKAN ----
-
-            Bank Out lama yang sisanya sudah dinyatakan akuntansi
-            (ap_prepaid_saldo_awal) tapi belum dibuatkan registrasi. Saldonya
-            NYATA ADA di buku besar, jadi kalau baris ini tidak ditampilkan
-            jumlah kolom Ending di sini akan kelihatan kurang ratusan juta
-            dibanding COA prepaid di buku besar - tanpa satu pun baris yang
-            bisa ditunjuk sbg sebabnya.
-
-            Angkanya cuma satu sisi: Beginning (atau Addition kalau tanggal
-            Bank Out-nya kebetulan masuk rentang) sebesar sisa saldonya.
-            Amortization-nya NOL - memang belum ada jadwal, dan di situlah
-            gunanya baris ini: ia pengingat yang tidak bisa diabaikan bahwa
-            saldo itu belum berjalan.
-
-            Nomornya ditulis APA ADANYA - tanpa tulisan tambahan dan tanpa
-            warna (diminta pemakai 3 Des 2026: "jangan ditampilkan kata kata
-            not regis", lalu "tidak perlu diwarnai"). Barisnya menyatu dgn
-            yang lain, dan memang begitu maunya: tugas menandai mana yang
-            belum dikerjakan ada di menu Registration (kartu Opening Balance
-            + dropdown Create), bukan di laporan ini. Kolom Start/End kosong
-            karena jadwalnya memang baru lahir waktu didaftarkan. */
-    foreach (ppd_sa_daftar($conn, array('coa' => $coa, 'belum' => true)) as $s) {
-        if ($s['tgl'] !== null && $s['tgl'] !== '' && $s['tgl'] > $sampai) { continue; }
-
-        $rate = (float) $s['rate'];
-        if ($rate <= 0) { $rate = 1; }
-        $nilai = round((float) $s['sisa_idr'], 2);
-        $ocy   = round((float) $s['sisa_ocy'], 2);
-        if ($nilai == 0) { continue; }
-
-        /* Tanggal Bank Out kosong = nomornya tidak ketemu di jurnal (salah
-           ketik waktu inject). Diperlakukan seperti dokumen lama supaya
-           barisnya tetap kelihatan dan bisa dibetulkan. */
-        $di_dalam = ($s['tgl'] !== null && $s['tgl'] !== '' && $s['tgl'] >= $dari);
-
-        $out[] = array(
-            'no_reg'       => '',
-            'reg_date'     => '',
-            'no_bankout'   => $s['no_bankout'],
-            'bankout_date' => $s['tgl'],
-            'no_coa'       => $s['no_coa'],
-            'coa_nama'     => isset($COA_NAMA[$s['no_coa']]) ? $COA_NAMA[$s['no_coa']] : '',
-            'profit_center'=> $s['pc'],
-            'start_date'   => '',
-            'end_date'     => '',
-            'days'         => 0,
-            'keterangan'   => $s['keterangan'],
-            'curr'         => $s['curr'],
-            'rate'         => $rate,
-            'beg_ocy'      => $di_dalam ? 0.0 : $ocy,
-            'beg_idr'      => $di_dalam ? 0.0 : $nilai,
-            'add_ocy'      => $di_dalam ? $ocy : 0.0,
-            'add_idr'      => $di_dalam ? $nilai : 0.0,
-            'amo_ocy'      => 0.0, 'amo_idr' => 0.0,
-            'adj_doc'      => '', 'adj_date' => '',
-            'adj_ocy'      => 0.0, 'adj_idr' => 0.0,
-            'end_ocy'      => $ocy, 'end_idr' => $nilai,
             'yatim'        => 0,
         );
     }

@@ -44,8 +44,7 @@ $baris = $siap ? ppd_daftar($conn1, array(
 $RINGKAS = $siap ? ppd_ringkasan($conn1, $f_dari, $f_sampai, $f_bank)
                  : array('bo' => array('n' => 0, 'nilai' => 0), 'reg' => array('n' => 0, 'nilai' => 0),
                          'wait' => array('n' => 0, 'nilai' => 0),
-                         'sa' => array('n' => 0, 'nilai' => 0, 'n_reg' => 0, 'nilai_reg' => 0,
-                                       'n_wait' => 0, 'nilai_wait' => 0));
+                         'sa' => array('n' => 0, 'nilai' => 0));
 $tot_bo  = $RINGKAS['bo'];
 $tot_reg = $RINGKAS['reg'];
 $tot_sa  = $RINGKAS['sa'];
@@ -198,7 +197,6 @@ echo json_encode(array(
            supaya kartunya ikut segar begitu ada yang didaftarkan. */
         'sa_n'       => (int)$tot_sa['n'],
         'sa_nilai'   => number_format($tot_sa['nilai']),
-        'sa_wait_n'  => (int)$tot_sa['n_wait'],
     ),
     'isi'     => $ISI,
     'view'    => (object)$VIEW,
