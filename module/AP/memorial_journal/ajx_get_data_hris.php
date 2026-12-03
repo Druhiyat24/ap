@@ -154,20 +154,42 @@ select * from total_bpjs_ks) a";
     // Baris bernilai 0 dibuang (WHERE net <> 0). Template memang memuatnya,
     // tetapi di sana itu daftar seluruh sub departemen; di jurnal, baris 0
     // tidak membawa apa-apa.
+    //
+    // ------------------------------------------------------------------------
+    // FKG & TJ TIDAK IKUT SAMA SEKALI (3 Des 2026)
+    //
+    // Diminta pemakai: "untuk jurnal akrual thr untuk profit center nya selain
+    // nag dan nak jangan masuk ya". Upah orang FKG & TJ dibayar lebih dulu lalu
+    // DITAGIHKAN - itu piutang, bukan beban - jadi THR-nya pun bukan beban yang
+    // perlu diakrualkan di buku NAG/NAK.
+    //
+    // MENGENALINYA TIDAK BISA LEWAT id_pc - ini yang perlu diingat sebelum
+    // ada yang "menyederhanakan" penyaringnya jadi id_pc IN ('NAG','NAK').
+    // Di HRIS, id_pc cost center FKG & TJ SUDAH berisi NAG/NAK (diperiksa
+    // 3 Des 2026 baca-saja ke HRIS produksi: seluruh 242 baris b_master_cc
+    // cuma ber-id_pc NAG 223 atau NAK 19), jadi saringan id_pc tidak akan
+    // membuang apa pun.
+    //
+    // Yang membedakan ketujuh departemen itu DUA hal, dan dua-duanya dipakai:
+    //   (1) nomornya berpola DEPFKG... / DEPTJ...  - inilah yang disebut
+    //       pemakai ("departemen TJ dan FKG"), jadi inilah yang utama;
+    //   (2) COA upahnya 1.34.99 PIUTANG LAIN-LAIN - akun NERACA, tanpa satu
+    //       pun flag grup beban di mastercoa_v2.
+    //
+    // Diperiksa 3 Des 2026 di HRIS produksi: kedua penanda itu menunjuk ke
+    // TUJUH cost center yang SAMA PERSIS (7 dari 242 untuk masing-masing),
+    // tidak ada yang kena salah satu saja. Dipakai berdua karena masing-masing
+    // menutupi cara gagal yang lain: kalau suatu saat Accounting mengganti
+    // coa_gaji salah satunya jadi COA beban, penanda (1) masih menahan; kalau
+    // HRIS mengganti pola nomornya, penanda (2) masih menahan.
+    //
+    // Ukurannya kecil tapi nyata (HRIS produksi): Nov 2026 satu cost center,
+    // DEPFKG08SUB002 DRIVER, Rp 220.683,33; Okt 2026 tidak ada sama sekali.
+    // Sebelum ini baris itu masuk jurnal lewat COA 1.34.99 - lihat riwayat
+    // berkas kalau perlu aturan lamanya.
     // ========================================================================
     $sql = "WITH thr AS (
     SELECT $pc_erp id_pc, $pc_nama profit_center, b.no_cc, b.cc_name, b.group2,
-           TRIM(b.coa_gaji) coa_upah,
-           /* UPAH CC INI DITAGIHKAN, BUKAN DIBEBANKAN?
-              COA upah yang TIDAK punya satu pun flag grup beban di
-              mastercoa_v2 berarti akun neraca - mis. FKG & TJ yang seluruh
-              COA-nya 1.34.99 Piutang Lain-lain, karena upahnya dibayar NAG
-              lalu ditagihkan. THR-nya harus ikut ke akun yang SAMA; kalau
-              dipaksa ke COA beban THR, muncul beban milik perusahaan lain.
-              Dicari dari datanya, bukan dari daftar kode yang ditulis mati. */
-           MAX(IF(cu.no_coa IS NOT NULL
-                  AND cu.support_gen_adm <> 'Y' AND cu.support_prod <> 'Y'
-                  AND cu.prod <> 'Y' AND cu.support_sell <> 'Y', 1, 0)) upah_ditagihkan,
            SUM(ROUND(COALESCE(t.thr,0),2)
              + ROUND(COALESCE(t.adj_level,0),2)
              + ROUND(COALESCE(t.adj_resign,0),2)) net
@@ -177,6 +199,20 @@ select * from total_bpjs_ks) a";
     LEFT  JOIN mastercoa_v2     cu ON cu.no_coa    = TRIM(b.coa_gaji)
     WHERE CONCAT(t.periode_tahun,'-',LPAD(t.periode_bulan,2,'0')) = DATE_FORMAT('$tgl_hris','%Y-%m')
       AND (ea.join_date IS NULL OR ea.join_date <= DATE_FORMAT('$tgl_hris','%Y-%m-25'))
+      /* DEPARTEMEN FKG & TJ TIDAK IKUT - lihat catatan panjang di atas.
+         Diperiksa DUA CARA, dan keduanya harus lolos. Bukan berlebihan:
+         masing-masing menutupi cara gagal yang lain. */
+      /* (1) nomor departemennya - inilah yang disebut pemakai. */
+      AND UPPER(TRIM(b.no_cc)) NOT LIKE 'DEPFKG%'
+      AND UPPER(TRIM(b.no_cc)) NOT LIKE 'DEPTJ%'
+      /* (2) sifat COA upahnya: punya baris di mastercoa_v2 tapi TIDAK punya
+             satu pun flag grup beban = akun neraca (1.34.99 Piutang
+             Lain-lain), artinya upahnya ditagihkan. Yang COA-nya tidak
+             ketemu di master tetap IKUT - lebih baik begitu daripada
+             membuang baris gara-gara master yang belum lengkap. */
+      AND (cu.no_coa IS NULL
+           OR cu.support_gen_adm = 'Y' OR cu.support_prod = 'Y'
+           OR cu.prod = 'Y' OR cu.support_sell = 'Y')
     GROUP BY b.no_cc, b.id_pc
 ),
 beban AS (
@@ -187,12 +223,12 @@ beban AS (
                   UPPER(DATE_FORMAT('$tgl_hris','%M %Y')), ' (',
                   $lbl_pc_a, ')') deskripsi
     FROM thr a
-    INNER JOIN mastercoa_v2 c ON c.no_coa = IF(a.upah_ditagihkan = 1, a.coa_upah,
+    INNER JOIN mastercoa_v2 c ON c.no_coa =
         CASE a.group2
             WHEN 'PRODUCTION'                          THEN '5.54.01'
             WHEN 'SUPPORTING PRODUCTION'               THEN '5.64.01'
             WHEN 'SUPPORTING SELLING'                  THEN '6.05.01'
-            WHEN 'SUPPORTING GENERAL & ADMINISTRATION' THEN '7.34.01' END)
+            WHEN 'SUPPORTING GENERAL & ADMINISTRATION' THEN '7.34.01' END
     WHERE a.net <> 0
 ),
 akrual AS (
@@ -255,8 +291,41 @@ if(!$q){
 }
 
 
+// ============================================================================
+// BARIS BERNILAI NOL DIBUANG
+//
+// Diminta pemakai 3 Des 2026: "yang debit dan credit nya sama 0 ngga perlu
+// dijurnal dan tidak perlu muncul". Baris seperti itu memang tidak membawa
+// apa-apa - ia tidak mengubah saldo COA mana pun dan tidak memengaruhi
+// keseimbangan debit/kredit - tapi ikut memenuhi layar dan ikut masuk buku
+// besar sebagai baris kosong yang nanti harus dijelaskan ke orang lain.
+//
+// Lahirnya wajar: query-nya memecah payroll per profit center x cost center,
+// dan sebuah departemen bisa saja tidak punya pinjaman karyawan, potongan
+// bazzar, atau BPJS pada periode itu - hasilnya 0 di kedua sisi. Pada periode
+// Nov 2026 misalnya, baris PIUTANG KARYAWAN dan BPJS untuk NIRWANA ALABARE
+// KNITTING semuanya nol.
+//
+// DIBUANG DI SINI, bukan di masing-masing query, karena ada EMPAT cabang SQL
+// (CMJ001 WAGES & SALARY, CMJ003 BPJS, CMJ004 THR, dan cabang kosong) yang
+// semuanya bermuara ke gelung ini. Satu tempat berarti tidak ada cabang yang
+// ketinggalan kalau nanti ada jenis jurnal baru. CMJ004 kebetulan sudah
+// menyaringnya sendiri di SQL (WHERE net <> 0) - penyaring di sini tidak
+// mengganggunya, cuma tidak menemukan apa-apa lagi untuk dibuang.
+//
+// Yang DIBUANG hanya baris yang nol DI KEDUA SISI. Baris yang salah satu
+// sisinya berisi tetap ikut - termasuk baris bernilai negatif, yang memang
+// ada di data payroll (potongan insentif/lembur).
+//
+// AKIBATNYA KE PENYIMPANAN: layar inilah yang mengirim barisnya waktu Save
+// (create_memorial_journal.php mengambil isi DataTable apa adanya), jadi yang
+// hilang di sini otomatis tidak terjurnal. Penjaga keduanya tetap dipasang di
+// save_mj_hris.php - berkas itu bisa dipanggil tanpa lewat layar ini.
 $data = [];
 while ($r = mysqli_fetch_assoc($q)) {
+    if (round((float) $r['debit'], 2) == 0 && round((float) $r['credit'], 2) == 0) {
+        continue;
+    }
     $data[] = $r;
 }
 

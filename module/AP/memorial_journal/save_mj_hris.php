@@ -104,6 +104,30 @@ try {
         throw new Exception("JSON detail error");
     }
 
+    // BARIS BERNILAI NOL DIBUANG (pemakai, 3 Des 2026: "yang debit dan credit
+    // nya sama 0 ngga perlu dijurnal dan tidak perlu muncul"). Layarnya sudah
+    // tidak menampilkannya lagi - penyaringnya di ajx_get_data_hris.php - tapi
+    // berkas ini bisa dipanggil tanpa lewat layar, jadi penjaganya diulang.
+    //
+    // DIBUANG DI SINI, sebelum apa pun yang lain, supaya seluruh gelung di
+    // bawahnya (pemeriksaan profit center, perhitungan balance, INSERT) bekerja
+    // atas daftar yang sama. Kalau dibuang di gelung INSERT saja, sebuah baris
+    // nol yang profit center-nya tidak dikenal tetap menggagalkan penyimpanan -
+    // padahal barisnya tidak akan ditulis ke mana pun.
+    //
+    // array_values() penting: nomor barisnya dipakai di pesan kesalahan
+    // ("row N"), dan setelah ada yang dibuang nomornya harus rapat lagi.
+    // Keseimbangan debit/kredit tidak terpengaruh - yang dibuang nol di kedua
+    // sisi.
+    $detail = array_values(array_filter($detail, function ($r) {
+        return round((float) ($r['debit']  ?? 0), 2) != 0
+            || round((float) ($r['credit'] ?? 0), 2) != 0;
+    }));
+
+    if (!$detail) {
+        throw new Exception("No journal line has a value - nothing to post.");
+    }
+
     // VALIDASI BALANCE
     $total_d = 0;
     $total_c = 0;
