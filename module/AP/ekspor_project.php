@@ -45,10 +45,12 @@ try {
         $where .= " AND project_name LIKE '%$fse%'";
     }
 
+    // Urut tanggal ACTUAL (selesai) dulu, baru target (permintaan user 30 Nov 2026).
     $q = mysqli_query($conn2,
         "SELECT * FROM master_project
          $where
-         ORDER BY (target_date IS NULL), target_date ASC, id DESC"
+         ORDER BY (actual_date IS NULL), actual_date ASC,
+                  (target_date IS NULL), target_date ASC, id DESC"
     );
     $rows = [];
     $categories = [];

@@ -107,6 +107,20 @@ $judulBerkas = 'CASH FLOW PROJECTION'
 $lembarSumber = function_exists('cf_sumber_lembar') ? cf_sumber_lembar() : array();
 $sumber = isset($cfpSumber) ? $cfpSumber : array();
 
+/* Catatan lembar Actual. Lembarnya SELALU dibuat, juga waktu kosong:
+   lembar yang hilang tanpa penjelasan tidak bisa dibedakan dari ekspor
+   yang rusak, dan kalimat di bawah ini yang menjelaskan kenapa kosong. */
+$aktSampai = trim((string) (isset($info['aktual_sampai']) ? $info['aktual_sampai'] : ''));
+if (isset($lembarSumber['ACTUAL'])) {
+    $lembarSumber['ACTUAL']['catatan'] = ($aktSampai !== '')
+        ? 'Realised bank & petty cash movements, '
+          . date('j M Y', strtotime($jawab['tgl'][0])) . ' to ' . date('j M Y', strtotime($aktSampai))
+          . '. The projection sheets cover the remaining days. Loan drawdown & repayment lines are not '
+          . 'listed here - they come from the facility simulation shown at the bottom of the report.'
+        : 'This report is projection only - Weekly and Monthly have no actual section, and a Daily '
+          . 'report whose period is still ahead has none either.';
+}
+
 $arDoc = trim((string) (isset($info['ar_doc']) ? $info['ar_doc'] : ''));
 $apDoc = trim((string) (isset($info['ap_doc']) ? $info['ap_doc'] : ''));
 if (isset($lembarSumber['AR_EXISTING'])) {

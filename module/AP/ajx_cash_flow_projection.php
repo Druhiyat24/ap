@@ -506,7 +506,76 @@ while ($cfpQ && ($cfpR = mysqli_fetch_assoc($cfpQ))) {
 }
 
 /* ---------------------------------------------------------------------------
-   5e. DATA SUMBER untuk lembar pendukung di Excel - HANYA kalau diminta.
+   5e. DAILY - HARI YANG SUDAH LEWAT DIISI DATA NYATA, BUKAN RAMALAN.
+
+   Permintaan pemakai 23 Nov 2026, dari gambar garis waktu yang dikirim tim
+   keuangan: "data aktual dari realisasi sampai -1 hari tanggal berjalan atau
+   sampai kemarin, dari tanggal berjalan sampai akhir filter TO itu pakai data
+   proyeksi".
+
+   BATASNYA KEMARIN, BUKAN HARI INI: transaksi hari ini biasanya belum selesai
+   diposting, jadi hari berjalan masih milik proyeksi. Batas itu dihitung dari
+   TANGGAL HARI INI, bukan dari rentang laporannya - laporan periode lama yang
+   dibuka hari ini seluruhnya aktual, dan itu memang benar.
+
+   HANYA DAILY. Weekly & Monthly tetap murni proyeksi (lihat gambar yang sama:
+   dua baris itu hijau & kuning seluruhnya).
+
+   CARANYA MENGGANTI, BUKAN MENAMBAH: $cfpGerak untuk tanggal yang sudah lewat
+   DIBUANG lebih dulu, baru diisi realisasi. Kalau ditambahkan saja, satu
+   tagihan akan terhitung dua kali - sekali sbg ramalan, sekali sbg
+   pembayaran yang sungguh terjadi.
+
+   DISUNTIKKAN DI $cfpGerak, SENGAJA - bukan di baris laporan yang sudah jadi.
+   Semua yang hilir ikut benar dgn sendirinya: saldo buka/tutup harian, blok
+   pinjaman (yang menghitung penarikan dari mutasi rekening pinjaman), tata
+   letak per rekening, dan Executive Summary. Menambal di baris laporan berarti
+   menambal di empat tempat dan lupa di tempat kelima.
+   --------------------------------------------------------------------------- */
+$cfpAktualSampai = '';
+if ($cfpType === 'daily') {
+    $cfpKemarin = date('Y-m-d', strtotime('-1 day'));
+    $cfpAktualSampai = ($cfpKemarin < $cfpAkhir) ? $cfpKemarin : $cfpAkhir;
+
+    if ($cfpAktualSampai >= $cfpMulai) {
+        foreach ($cfpTanggal as $cfpT) {
+            if ($cfpT <= $cfpAktualSampai) { unset($cfpGerak[$cfpT]); }
+        }
+
+        require_once __DIR__ . '/cf_aktual_lib.php';
+        $cfpIdLainMasuk = cfpId($cfpKtgNama, 'Penerimaan Lain-lain', 7);
+        foreach (cf_mutasi_aktual($conn2, $cfpMulai, $cfpAktualSampai) as $cfpT => $cfpPerAkun) {
+            foreach ($cfpPerAkun as $cfpK => $cfpPerKtg) {
+                foreach ($cfpPerKtg as $cfpIdK => $cfpV) {
+                    $cfpIdK = (int) $cfpIdK;
+                    /* Kategori yang tidak dikenal jatuh ke baris Lain-lain sesuai
+                       arah uangnya - aturan yang sama dgn PV tanpa kategori di
+                       5c. Uangnya tetap masuk hitungan; kalau dibuang, mutasi
+                       harian berhenti menjelaskan perubahan saldonya sendiri. */
+                    if (!isset($cfpKtg[$cfpIdK])) {
+                        $cfpIdK = ($cfpV >= 0) ? $cfpIdLainMasuk : $cfpIdLain;
+                    }
+                    $cfpTaruh($cfpT, $cfpK, $cfpIdK, $cfpV);
+                }
+            }
+        }
+    } else {
+        /* Seluruh rentangnya masih di depan - tidak ada bagian aktual sama
+           sekali, dan layar tidak boleh menandai apa pun sbg aktual. */
+        $cfpAktualSampai = '';
+    }
+}
+
+/* Lembar sumber hanya mendaftar dokumen bagian PROYEKSI. Hari yang sudah
+   diganti realisasi tidak lagi dihitung dari dokumen-dokumen itu, jadi
+   mendaftarnya akan menyesatkan: pembacanya menyangka tagihan itu yang
+   membentuk angka harinya, padahal angkanya datang dari mutasi bank. */
+$cfpSumberMulai = ($cfpAktualSampai !== '')
+                ? date('Y-m-d', strtotime($cfpAktualSampai . ' +1 day'))
+                : $cfpMulai;
+
+/* ---------------------------------------------------------------------------
+   5f. DATA SUMBER untuk lembar pendukung di Excel - HANYA kalau diminta.
 
    DUA PEMINTA: Save History (define CFP_SUMBER) dan LAYAR, sejak 20 Nov 2026
    (permintaan pemakai: "biar user juga tahu yang di-save history itu datanya
@@ -528,9 +597,23 @@ $cfpMintaSumber = defined('CFP_SUMBER')
                || (isset($_POST['sumber']) && (string) $_POST['sumber'] === '1');
 if ($cfpMintaSumber) {
     include_once __DIR__ . '/cf_sumber_lib.php';
+    /* Rekening yang BENAR-BENAR dipakai laporan ini - lembar Actual harus
+       memakai saringan Bank & Profit Center yang sama, kalau tidak jumlahnya
+       tidak akan pernah cocok dgn laporannya. */
+    $cfpAkunPakai = array();
+    foreach ($cfpAkun as $cfpK => $cfpA) {
+        if (cfpIkut($cfpA, $cfpPc, $cfpKunciBank)) { $cfpAkunPakai[$cfpK] = 1; }
+    }
+
     $cfpSumber = cf_kumpul_sumber($conn2, array(
-        'mulai'    => $cfpMulai,
+        'mulai'    => $cfpSumberMulai,
         'akhir'    => $cfpAkhir,
+        /* Jendela bagian AKTUAL - kosong kalau laporannya ramalan seluruhnya.
+           Lembar "Actual" dibangun dari fungsi yang SAMA dgn yang mengisi
+           angka laporannya, jadi dua-duanya mustahil berbeda. */
+        'aktual_mulai'  => ($cfpAktualSampai !== '') ? $cfpMulai : '',
+        'aktual_sampai' => $cfpAktualSampai,
+        'akun_pakai'    => $cfpAkunPakai,
         'rate'     => $cfpRate,
         'akun'     => $cfpAkun,
         'saldo'    => $cfpSaldo,
@@ -1042,6 +1125,11 @@ echo json_encode(array(
            cfpDaftarKunciBank() tahu cara memecahnya kembali. */
         'bank'       => cfpLabelBank($cfpAkun, $cfpKunciBank, $cfpBank),
         'type'       => $cfpType,
+        /* Tanggal TERAKHIR yang isinya data nyata; kosong = seluruh laporan
+           masih ramalan. Layar & Excel memakai ini untuk menandai kolomnya -
+           angka aktual dan angka ramalan yang tampil sama persis, tanpa ada
+           yang memberitahu mana yang mana, adalah laporan yang menyesatkan. */
+        'aktual_sampai' => $cfpAktualSampai,
         'ar_doc'     => $cfpArDoc,
         'ap_doc'     => $cfpApDoc,
         'ar_tanggal' => $cfpArTgl ? date('j M Y H:i', strtotime($cfpArTgl)) : '',

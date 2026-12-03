@@ -35,6 +35,19 @@ table.cfd thead th:nth-child(2) { left:330px; z-index:5; }
 .cfd-tot { position:sticky; left:330px; z-index:2; background:#f8fafc; font-weight:700;
            border-right:2px solid #dbe4f3; min-width:135px; }
 .cfd-wknd { background:#fbfcfe; }
+/* Kolom hari yang isinya DATA NYATA (Daily, hari yang sudah lewat), bukan
+   ramalan. Ditulis SESUDAH .cfd-wknd supaya menang waktu dua-duanya kena -
+   kekhususannya sama, jadi yang belakangan yang berlaku. */
+.cfd-akt { background:#fff7ed; }
+/* Kepalanya: !important + kekhususan yang lebih tinggi, karena warna
+   table.cfd thead th sendiri sudah dikunci !important (lihat catatan di
+   atas). Nadanya gelap, bukan peach seperti selnya - tulisan kepalanya
+   putih, jadi latar terang justru membuatnya hilang. */
+table.cfd thead th.cfd-akt { background:#8A5A2B !important;
+                             border-bottom-color:#6d451f !important; }
+.cfd-tanda { display:inline-block; width:10px; height:10px; border-radius:2px;
+             border:1px solid #d9c2a4; background:#fdebd3; vertical-align:-1px;
+             margin-right:4px; }
 .cfd-nol { color:#cbd5e1; } .cfd-min { color:#dc2626; }
 .cfd-no { display:inline-block; min-width:26px; color:#94a3b8; font-size:11px; }
 

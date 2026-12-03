@@ -39,6 +39,28 @@
 function cf_sumber_lembar()
 {
     return array(
+        /* LEMBAR PERTAMA, sebelum lembar-lembar proyeksi - karena isinya
+           SEPARUH KIRI garis waktu laporan Daily: hari yang sudah lewat.
+           Kosong untuk Weekly & Monthly, dan itu benar: dua type itu memang
+           ramalan seluruhnya. */
+        'ACTUAL' => array(
+            'judul' => 'Actual', 'warna' => 'FDE9D0',
+            'catatan' => 'Realised bank & petty cash movements for the days already past.',
+            'kolom' => array(
+                array('Date', 'tanggal', 'd'),
+                array('Bank & Acc No', 'akun', 't'),
+                array('Category', 'kategori', 't'),
+                array('Doc No', 'no_doc', 't'),
+                array('Description', 'deskripsi', 't'),
+                array('Curr', 'curr', 't'),
+                array('Amount', 'amount', 'n'),
+                array('Rate', 'rate', 'n'),
+                /* Yang dijumlah pemakai. Positif = uang masuk, negatif = uang
+                   keluar - tanda yang sama dgn laporannya, supaya SUM() satu
+                   kolom ini langsung sebanding dgn baris laporannya. */
+                array('Amount IDR', 'amount_idr', 'n'),
+            ),
+        ),
         'AR_EXISTING' => array(
             'judul' => 'AR Existing', 'warna' => 'CCFFCC',
             'catatan' => 'From the saved AR collection projection used by this report.',
@@ -350,7 +372,8 @@ function cf_kumpul_sumber($conn, $cfg)
     $mulai = $cfg['mulai'];
     $akhir = $cfg['akhir'];
     $rate  = (float) $cfg['rate'];
-    $hasil = array('AR_EXISTING' => array(), 'BOOK_TRANSFER' => array(), 'OTHER_INFLOW' => array(),
+    $hasil = array('ACTUAL' => array(),
+                   'AR_EXISTING' => array(), 'BOOK_TRANSFER' => array(), 'OTHER_INFLOW' => array(),
                    'PV_EXP' => array(), 'PV_AP' => array());
 
     /* Dibuat SEKALI di sini, bukan di tiap bagian: lembar PV EXP & PV AP
@@ -358,6 +381,48 @@ function cf_kumpul_sumber($conn, $cfg)
        lambat memberi nama berbeda untuk rekening yang sama. */
     $petaPc   = cfs_peta_pc($conn);
     $petaBank = cfs_peta_bank($conn);
+
+    /* -------------------------------------------------------------- Actual
+       Hari yang sudah lewat di laporan Daily. Barisnya DARI FUNGSI YANG SAMA
+       dgn yang dipakai mesinnya (cf_rinci_aktual), jadi jumlah kolom Amount
+       IDR di lembar ini pasti sama dgn angka hari-hari itu di laporannya -
+       bukan "mestinya sama".
+
+       Kursnya mengikuti MATA UANG REKENING, bukan kolom curr barisnya: itu
+       aturan yang dipakai $cfpGerak -> cfpIdr() di mesinnya. Baris selisih
+       kurs (curr IDR di rekening USD) sudah dibuang di cf_rinci_aktual. */
+    $aktMulai  = isset($cfg['aktual_mulai'])  ? (string) $cfg['aktual_mulai']  : '';
+    $aktSampai = isset($cfg['aktual_sampai']) ? (string) $cfg['aktual_sampai'] : '';
+    if ($aktMulai !== '' && $aktSampai !== '') {
+        require_once __DIR__ . '/cf_aktual_lib.php';
+        $akunPakai = isset($cfg['akun_pakai']) ? $cfg['akun_pakai'] : array();
+        $daftarAkun = isset($cfg['akun']) ? $cfg['akun'] : array();
+
+        foreach (cf_rinci_aktual($conn, $aktMulai, $aktSampai) as $r) {
+            $k = $r['kunci'];
+            /* Saringan Bank & Profit Center yang SAMA dgn laporannya - kalau
+               lembar ini memuat rekening yang laporannya tidak memuat,
+               jumlahnya tidak akan pernah cocok. */
+            if ($akunPakai && !isset($akunPakai[$k])) { continue; }
+            if (!isset($daftarAkun[$k])) { continue; }
+
+            $a = $daftarAkun[$k];
+            $kurs = (strtoupper($a['curr']) === 'USD' && $rate > 0) ? $rate : 1;
+            $id = (int) $r['id_cash_flow'];
+            $hasil['ACTUAL'][] = array(
+                'tanggal'   => $r['tgl'],
+                'akun'      => isset($petaBank[trim($r['akun'])])
+                             ? $petaBank[trim($r['akun'])] : $a['label'],
+                'kategori'  => isset($cfg['ktg'][$id]) ? $cfg['ktg'][$id]['nama'] : '(no category)',
+                'no_doc'    => html_entity_decode($r['no_doc'], ENT_QUOTES),
+                'deskripsi' => html_entity_decode($r['deskripsi'], ENT_QUOTES),
+                'curr'      => $a['curr'],
+                'amount'    => cfs_angka($r['nilai']),
+                'rate'      => $kurs,
+                'amount_idr' => cfs_angka($r['nilai'] * $kurs),
+            );
+        }
+    }
 
     /* ---------------------------------------------------------- AR Existing
        DUA SUMBER, satu bentuk keluaran:
@@ -591,6 +656,16 @@ function cf_kumpul_sumber($conn, $cfg)
     }
 
     foreach ($cfg['ap_baris'] as $b) {
+        /* HANYA yang tanggal proyeksinya di dalam jendela lembar ini. Mesin AP
+           dipanggil dgn rentang laporan PENUH, jadi tanpa potongan ini lembar
+           PV AP masih mendaftar hari-hari yang di laporan Daily sudah diganti
+           realisasi - di produksi 23 Nov 2026 itu Rp 4,6 M di tanggal 5, 12 &
+           19 Nov: lembar yang menyalahkan angka laporannya sendiri. Baris yang
+           tanggal proyeksinya kosong tidak membawa uang sama sekali, jadi
+           dibiarkan lewat seperti sebelumnya. */
+        $proyPagar = cfs_tgl(isset($b['tgl_proyeksi']) ? $b['tgl_proyeksi'] : '');
+        if ($proyPagar !== '' && ($proyPagar < $mulai || $proyPagar > $akhir)) { continue; }
+
         $no   = isset($b['no_kbon']) ? $b['no_kbon'] : '';
         $inf  = isset($peta[$no]) ? $peta[$no] : null;
         $supp = html_entity_decode(isset($b['supplier']) ? $b['supplier'] : '', ENT_QUOTES);

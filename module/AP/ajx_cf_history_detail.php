@@ -23,6 +23,56 @@
 if (!defined('CFH_PUSTAKA')) { session_start(); header('Content-Type: application/json'); }
 include '../../conn/conn.php';
 
+/* ----------------------------------------------------------------------
+   BATAS DATA NYATA sebuah potret Daily.
+
+   Potret dibangun dgn aturan "aktual sampai KEMARIN", jadi tanggal potret itu
+   dibuat sudah menentukan batasnya: kemarinnya hari pembuatan, dipotong akhir
+   periode kalau periodenya berakhir lebih dulu. Diturunkan seperti ini, bukan
+   disimpan di kolom baru - tidak ada migrasi produksi yang perlu dijalankan.
+
+   TAPI TANGGAL PEMBUATAN SAJA TIDAK CUKUP. Potret Daily yang disimpan SEBELUM
+   23 Nov 2026 angkanya ramalan seluruhnya - aturan "aktual sampai kemarin"
+   belum ada waktu itu. Kalau batasnya diturunkan dari tanggal pembuatan saja,
+   potret-potret itu akan ditandai "actual up to ..." padahal tidak ada satu
+   pun angkanya yang datang dari mutasi bank: keterangan yang salah, dan
+   justru di tempat yang gunanya menjelaskan angka beku.
+
+   Jadi batasnya baru berlaku kalau potretnya MEMANG MEMBEKUKAN baris Actual.
+   Barisnya itu sendiri yang jadi tandanya - tidak ada kolom penanda baru, dan
+   tandanya mustahil berbohong karena dia adalah datanya.
+
+   Kosong berarti tidak ada bagian aktual sama sekali: bukan Daily, tanggal
+   pembuatannya tidak tercatat, batasnya jatuh sebelum periode dimulai (potret
+   untuk periode yang waktu itu masih seluruhnya di depan), atau potret lama
+   yang memang ramalan seluruhnya.
+
+   Sisi lemahnya, dan disengaja: jendela aktual yang KEBETULAN tidak punya
+   satu pun mutasi - sehari libur, misalnya - ikut terbaca "ramalan
+   seluruhnya". Harganya cuma penandaan yang hilang; angkanya tetap angka
+   nyata, dan kasus itu jauh lebih jarang daripada potret lama.
+   ---------------------------------------------------------------------- */
+function cfhBatasAktual($conn, $h, $docEsc)
+{
+    if (strtolower(trim((string) $h['type'])) !== 'daily') { return ''; }
+    $dibuat = (string) $h['created_date'];
+    if ($dibuat === '' || $dibuat === '0000-00-00 00:00:00') { return ''; }
+
+    /* @ dipasang karena berkas ini ikut dipakai ekspor Excel: di sana
+       peringatan PHP apa pun TERCETAK KE DALAM berkas .xlsx dan membuat
+       Excel menolak membukanya. Tabelnya memang bisa belum ada di basis
+       data yang belum dimigrasi - dan itu bukan kesalahan, cuma berarti
+       tidak ada baris Actual yang pernah dibekukan. */
+    $q = @mysqli_query($conn, "select count(*) n from ap_cf_history_src
+                                where doc_number = '$docEsc' and jenis = 'ACTUAL'");
+    $r = $q ? mysqli_fetch_assoc($q) : null;
+    if (!$r || (int) $r['n'] === 0) { return ''; }
+
+    $batas = date('Y-m-d', strtotime(substr($dibuat, 0, 10) . ' -1 day'));
+    if ($batas > (string) $h['periode_sampai']) { $batas = (string) $h['periode_sampai']; }
+    return ($batas < (string) $h['periode_dari']) ? '' : $batas;
+}
+
 function cfhSalah($pesan)
 {
     echo json_encode(array('status' => 'error', 'message' => $pesan));
@@ -64,11 +114,14 @@ $punyaDua = ($r && (int) $r['n'] > 0);
 $kolomTgl = array(); $petaTgl = array();
 $t = strtotime($h['periode_dari']);
 $akhir = strtotime($h['periode_sampai']);
+$cfhAkt = cfhBatasAktual($conn2, $h, $docEsc);
 $i = 0;
 while ($t <= $akhir) {
     $tgl = date('Y-m-d', $t);
     $kolomTgl[] = array('judul' => date('d-M', $t), 'hari' => date('D', $t),
                         'tgl' => $tgl,
+                        /* 1 = isinya data nyata, bukan ramalan (potret Daily). */
+                        'aktual' => ($cfhAkt !== '' && $tgl <= $cfhAkt) ? 1 : 0,
                         'akhir_pekan' => (date('N', $t) >= 6) ? 1 : 0);
     $petaTgl[$tgl] = $i++;
     $t = strtotime('+1 day', $t);
@@ -82,7 +135,8 @@ $q = mysqli_query($conn2, "select distinct kolom, kolom_urut from ap_cf_history_
                             order by kolom_urut asc");
 $i = 0;
 while ($q && ($r = mysqli_fetch_assoc($q))) {
-    $kolomAkun[] = array('judul' => $r['kolom'], 'hari' => '', 'tgl' => '', 'akhir_pekan' => 0);
+    $kolomAkun[] = array('judul' => $r['kolom'], 'hari' => '', 'tgl' => '',
+                         'aktual' => 0, 'akhir_pekan' => 0);
     $petaAkun[$r['kolom']] = $i++;
 }
 
@@ -186,6 +240,11 @@ echo json_encode(array(
         'bank'       => $h['bank'],
         'type'       => ucfirst(strtolower($h['type'])),
         'rate'       => (float) $h['rate'],
+        /* BATAS DATA NYATA pada potret Daily - DITURUNKAN, bukan disimpan;
+           lihat cfhBatasAktual() di atas. Dihitung SEKALI di $cfhAkt waktu
+           kolom tanggal dibangun, supaya kolomnya dan keterangan ini mustahil
+           menunjuk tanggal yang berbeda. */
+        'aktual_sampai' => $cfhAkt,
         'status'     => $h['status'],
         'created_by' => $h['created_by'],
         'created'    => $h['created_date'] ? date('d-M-Y H:i', strtotime($h['created_date'])) : '',

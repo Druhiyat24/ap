@@ -346,9 +346,16 @@ function cfdSiapkanKolom(res) {
         }
         return;
     }
+    /* Batas hari yang isinya data nyata - kosong berarti seluruh laporan
+       masih ramalan (Weekly, Monthly, atau Daily yang periodenya di depan). */
+    var akt = (res.info && res.info.aktual_sampai) ? res.info.aktual_sampai : '';
     for (var j = 0; j < res.tgl.length; j++) {
         var d = new Date(res.tgl[j] + 'T00:00:00');
         var akhirPekan = (d.getDay() === 0 || d.getDay() === 6) ? ' cfd-wknd' : '';
+        /* Perbandingan TEKS, bukan Date: dua-duanya 'yyyy-mm-dd', jadi urutan
+           abjadnya sama dgn urutan tanggalnya - dan tidak ada zona waktu yang
+           bisa menggeser batasnya sehari. */
+        if (akt !== '' && res.tgl[j] <= akt) { akhirPekan += ' cfd-akt'; }
         CFD_KOLOM.push({
             judul: '<span class="cfd-dow">' + CFD_HARI[d.getDay()] + '</span>'
                  + ('0' + d.getDate()).slice(-2) + ' ' + d.toLocaleString('en-US', { month: 'short' }),
@@ -466,7 +473,10 @@ function cfdSibuk(teks) {
 /* Menggambar tabel dari jawaban yang SUDAH ADA - tidak memanggil server.
    Dipanggil sesudah pencarian dan tiap kali tab dipindah. */
 /* Urutan tab lembar sumber - sama dgn urutan lembar di Excel. */
-var CFD_SRC = ['AR_EXISTING', 'BOOK_TRANSFER', 'OTHER_INFLOW', 'PV_EXP', 'PV_AP'];
+/* 'ACTUAL' di depan: isinya separuh KIRI garis waktu laporan Daily (hari
+   yang sudah lewat), jadi urutan tabnya mengikuti urutan waktunya. Tab yang
+   lembarnya tidak dikirim server tidak digambar - lihat cfdPasangTabSrc. */
+var CFD_SRC = ['ACTUAL', 'AR_EXISTING', 'BOOK_TRANSFER', 'OTHER_INFLOW', 'PV_EXP', 'PV_AP'];
 
 /* Satu sel lembar sumber menurut jenis kolomnya. */
 function cfdSelSrc(nilai, jenis) {
@@ -643,8 +653,23 @@ function cfdCari() {
             cfdGambar();
 
             var i = res.info;
-            $('#cfd-sub').text(i.periode + '  \u00b7  Rate ' + Number(i.rate).toLocaleString('en-US')
-                               + '  \u00b7  ' + i.bank);   /* profit center sudah pindah ke judul */
+            var sub = i.periode + '  \u00b7  Rate ' + Number(i.rate).toLocaleString('en-US')
+                    + '  \u00b7  ' + i.bank;   /* profit center sudah pindah ke judul */
+            /* Bagian aktualnya DISEBUT, tidak cuma diberi warna: yang mencetak
+               laporan ini hitam-putih tidak melihat warnanya sama sekali. */
+            if (i.aktual_sampai) {
+                var fTgl = function (iso, geser) {
+                    var x = new Date(iso + 'T00:00:00');
+                    x.setDate(x.getDate() + geser);
+                    return x.getDate() + ' ' + x.toLocaleString('en-US', { month: 'short' });
+                };
+                sub += '  \u00b7  Actual up to ' + fTgl(i.aktual_sampai, 0)
+                     + ', projection from ' + fTgl(i.aktual_sampai, 1);
+                $('#cfd-sub').html(cfdAman(sub)
+                    + ' <span class="cfd-tanda"></span><span style="font-size:11px;">actual</span>');
+            } else {
+                $('#cfd-sub').text(sub);
+            }
 
             /* Catatan sumber & peringatan SENGAJA tidak ditampilkan di layar
                (permintaan pemakai 16 Nov 2026) - kalau ada yang tidak beres,

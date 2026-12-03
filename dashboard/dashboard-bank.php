@@ -658,7 +658,7 @@ $bank_updated_at = (new DateTime('now', new DateTimeZone('Asia/Jakarta')))->form
                                     $sql_blu = mysqli_query($conn2,"select total,(total / rate) total_convert from (select no_coa,nama_coa,round(sum(total),0) total from (select no_coa,nama_coa,saldo_$bulan total from b_trial_balance_$tahun where no_coa IN ('2.20.02')
                                         UNION
                                         select no_coa,nama_coa,if(saldo_$bulan < 0,saldo_$bulan,0) total from b_trial_balance_$tahun where no_coa IN ('1.10.02')) a) a join (select COALESCE(rate,1) rate from masterrate where tanggal = CURRENT_DATE() and v_codecurr = 'PAJAK') b");
-                                    $row_blu = mysqli_fetch_array($sql_blu);
+                                    $row_blu = $sql_blu ? mysqli_fetch_array($sql_blu) : null; // tabel tahunnya belum ada -> kosong, tanpa warning
                                     $total_blu = isset($row_blu['total']) ? $row_blu['total'] :0;
                                     $total_convert_blu = isset($row_blu['total_convert']) ? $row_blu['total_convert'] :0;
 
@@ -1576,7 +1576,7 @@ chart.render();
               $sql1 = mysqli_query($conn2,"select CONCAT(saldo_jan,',',saldo_feb,',',saldo_mar,',',saldo_apr,',',saldo_may,',',saldo_jun,',',saldo_jul,',',saldo_aug,',',saldo_sep,',',saldo_oct,',',saldo_nov,',',saldo_dec) data from (select round(abs(sum(saldo_jan /1000000)),2) saldo_jan, round(abs(sum(saldo_feb /1000000)),2) saldo_feb, round(abs(sum(saldo_mar /1000000)),2) saldo_mar, round(abs(sum(saldo_apr /1000000)),2) saldo_apr, round(abs(sum(saldo_may /1000000)),2) saldo_may, round(abs(sum(saldo_jun /1000000)),2) saldo_jun, round(abs(sum(saldo_jul /1000000)),2) saldo_jul, round(abs(sum(saldo_aug /1000000)),2) saldo_aug, round(abs(sum(saldo_sep /1000000)),2) saldo_sep, round(abs(sum(saldo_oct /1000000)),2) saldo_oct, round(abs(sum(saldo_nov /1000000)),2) saldo_nov, round(abs(sum(saldo_dec /1000000)),2) saldo_dec  from (select  saldo_jan, saldo_feb, saldo_mar, saldo_apr, saldo_may, saldo_jun, saldo_jul, saldo_aug, saldo_sep, saldo_oct, saldo_nov, saldo_dec from b_trial_balance_$tahun where no_coa IN ('2.20.01','2.20.02')
                 UNION
                 select if (saldo_jan < 0, saldo_jan, 0) saldo_jan, if (saldo_feb < 0, saldo_feb, 0) saldo_feb, if (saldo_mar < 0, saldo_mar, 0) saldo_mar, if (saldo_apr < 0, saldo_apr, 0) saldo_apr, if (saldo_may < 0, saldo_may, 0) saldo_may, if (saldo_jun < 0, saldo_jun, 0) saldo_jun, if (saldo_jul < 0, saldo_jul, 0) saldo_jul, if (saldo_aug < 0, saldo_aug, 0) saldo_aug, if (saldo_sep < 0, saldo_sep, 0) saldo_sep, if (saldo_oct < 0, saldo_oct, 0) saldo_oct, if (saldo_nov < 0, saldo_nov, 0) saldo_nov, if (saldo_dec < 0, saldo_dec, 0) saldo_dec  from b_trial_balance_$tahun where no_coa IN ('1.10.01','1.10.02')) a) a");
-              $row1 = mysqli_fetch_array($sql1);
+              $row1 = $sql1 ? mysqli_fetch_array($sql1) : null; // tabel tahunnya belum ada -> kosong, tanpa warning
               $data_bar1 = isset($row1['data']) ? $row1['data'] :0;
               echo $data_bar1;
 
@@ -1703,7 +1703,7 @@ chart.render();
               $sql1 = mysqli_query($conn2,"select CONCAT(saldo_jan,',',saldo_feb,',',saldo_mar,',',saldo_apr,',',saldo_may,',',saldo_jun,',',saldo_jul,',',saldo_aug,',',saldo_sep,',',saldo_oct,',',saldo_nov,',',saldo_dec) data from (select round(abs(sum(saldo_jan /1000000)),2) saldo_jan, round(abs(sum(saldo_feb /1000000)),2) saldo_feb, round(abs(sum(saldo_mar /1000000)),2) saldo_mar, round(abs(sum(saldo_apr /1000000)),2) saldo_apr, round(abs(sum(saldo_may /1000000)),2) saldo_may, round(abs(sum(saldo_jun /1000000)),2) saldo_jun, round(abs(sum(saldo_jul /1000000)),2) saldo_jul, round(abs(sum(saldo_aug /1000000)),2) saldo_aug, round(abs(sum(saldo_sep /1000000)),2) saldo_sep, round(abs(sum(saldo_oct /1000000)),2) saldo_oct, round(abs(sum(saldo_nov /1000000)),2) saldo_nov, round(abs(sum(saldo_dec /1000000)),2) saldo_dec  from (select  saldo_jan, saldo_feb, saldo_mar, saldo_apr, saldo_may, saldo_jun, saldo_jul, saldo_aug, saldo_sep, saldo_oct, saldo_nov, saldo_dec from b_trial_balance_$tahun where no_coa IN ('2.20.02')
                 UNION
                 select if (saldo_jan < 0, saldo_jan, 0) saldo_jan, if (saldo_feb < 0, saldo_feb, 0) saldo_feb, if (saldo_mar < 0, saldo_mar, 0) saldo_mar, if (saldo_apr < 0, saldo_apr, 0) saldo_apr, if (saldo_may < 0, saldo_may, 0) saldo_may, if (saldo_jun < 0, saldo_jun, 0) saldo_jun, if (saldo_jul < 0, saldo_jul, 0) saldo_jul, if (saldo_aug < 0, saldo_aug, 0) saldo_aug, if (saldo_sep < 0, saldo_sep, 0) saldo_sep, if (saldo_oct < 0, saldo_oct, 0) saldo_oct, if (saldo_nov < 0, saldo_nov, 0) saldo_nov, if (saldo_dec < 0, saldo_dec, 0) saldo_dec  from b_trial_balance_$tahun where no_coa IN ('1.10.02')) a) a");
-              $row1 = mysqli_fetch_array($sql1);
+              $row1 = $sql1 ? mysqli_fetch_array($sql1) : null; // tabel tahunnya belum ada -> kosong, tanpa warning
               $data_bar1 = isset($row1['data']) ? $row1['data'] :0;
               echo $data_bar1;
 
@@ -1830,7 +1830,7 @@ chart.render();
               $sql1 = mysqli_query($conn2,"select CONCAT(saldo_jan,',',saldo_feb,',',saldo_mar,',',saldo_apr,',',saldo_may,',',saldo_jun,',',saldo_jul,',',saldo_aug,',',saldo_sep,',',saldo_oct,',',saldo_nov,',',saldo_dec) data from (select round(abs(sum(saldo_jan /1000000)),2) saldo_jan, round(abs(sum(saldo_feb /1000000)),2) saldo_feb, round(abs(sum(saldo_mar /1000000)),2) saldo_mar, round(abs(sum(saldo_apr /1000000)),2) saldo_apr, round(abs(sum(saldo_may /1000000)),2) saldo_may, round(abs(sum(saldo_jun /1000000)),2) saldo_jun, round(abs(sum(saldo_jul /1000000)),2) saldo_jul, round(abs(sum(saldo_aug /1000000)),2) saldo_aug, round(abs(sum(saldo_sep /1000000)),2) saldo_sep, round(abs(sum(saldo_oct /1000000)),2) saldo_oct, round(abs(sum(saldo_nov /1000000)),2) saldo_nov, round(abs(sum(saldo_dec /1000000)),2) saldo_dec  from (select  saldo_jan, saldo_feb, saldo_mar, saldo_apr, saldo_may, saldo_jun, saldo_jul, saldo_aug, saldo_sep, saldo_oct, saldo_nov, saldo_dec from b_trial_balance_$tahun where no_coa IN ('2.20.01')
                 UNION
                 select if (saldo_jan < 0, saldo_jan, 0) saldo_jan, if (saldo_feb < 0, saldo_feb, 0) saldo_feb, if (saldo_mar < 0, saldo_mar, 0) saldo_mar, if (saldo_apr < 0, saldo_apr, 0) saldo_apr, if (saldo_may < 0, saldo_may, 0) saldo_may, if (saldo_jun < 0, saldo_jun, 0) saldo_jun, if (saldo_jul < 0, saldo_jul, 0) saldo_jul, if (saldo_aug < 0, saldo_aug, 0) saldo_aug, if (saldo_sep < 0, saldo_sep, 0) saldo_sep, if (saldo_oct < 0, saldo_oct, 0) saldo_oct, if (saldo_nov < 0, saldo_nov, 0) saldo_nov, if (saldo_dec < 0, saldo_dec, 0) saldo_dec  from b_trial_balance_$tahun where no_coa IN ('1.10.01')) a) a");
-              $row1 = mysqli_fetch_array($sql1);
+              $row1 = $sql1 ? mysqli_fetch_array($sql1) : null; // tabel tahunnya belum ada -> kosong, tanpa warning
               $data_bar1 = isset($row1['data']) ? $row1['data'] :0;
               echo $data_bar1;
 
@@ -2046,7 +2046,7 @@ chart.render();
         $row1 = mysqli_fetch_array($sql1);
         $limit_idr = isset($row1['fac_limit']) ? $row1['fac_limit'] :0;
 
-        $chart_bli = (abs($total_bli) / $limit_idr) * 100;
+        $chart_bli = $limit_idr != 0 ? (abs($total_bli) / $limit_idr) * 100 : 0; // limit/kurs belum ada -> 0, tanpa warning
 
         ?>
 
@@ -2144,7 +2144,7 @@ series: [{
             FROM b_trial_balance_$tahun_tb
         ");
 
-        $row = mysqli_fetch_assoc($sql);
+        $row = $sql ? mysqli_fetch_assoc($sql) : null; // tabel tahunnya belum ada -> kosong, tanpa warning
         $data[] = $row['total'] ?? 0;
     }
 
@@ -2313,7 +2313,7 @@ chart.render();
             $saldoakhirnya = $saldoakhir;
         }
 
-        $chart_blu = (abs($saldoakhirnya * $rates3) / $limit_convert) * 100;
+        $chart_blu = $limit_convert != 0 ? (abs($saldoakhirnya * $rates3) / $limit_convert) * 100 : 0; // kurs hari ini belum ada -> 0, tanpa warning
 
         ?>
 
@@ -2411,7 +2411,7 @@ series: [{
             FROM b_trial_balance_$tahun_tb
         ");
 
-        $row = mysqli_fetch_assoc($sql);
+        $row = $sql ? mysqli_fetch_assoc($sql) : null; // tabel tahunnya belum ada -> kosong, tanpa warning
         $data[] = $row['total'] ?? 0;
     }
 
@@ -2558,11 +2558,12 @@ chart.render();
       });
 
         <?php 
-        $bulan = date("M"); 
-        $sql_blu = mysqli_query($conn2,"select total,(total * rate) total_convert from (select no_coa,nama_coa,round(sum(total),0) total from (select no_coa,nama_coa,saldo_$bulan total from b_trial_balance_2025 where no_coa IN ('2.20.02')
+        $bulan = date("M");
+        $tahun = date("Y"); // tahun berjalan (dulu tertulis tetap 2025)
+        $sql_blu = mysqli_query($conn2,"select total,(total * rate) total_convert from (select no_coa,nama_coa,round(sum(total),0) total from (select no_coa,nama_coa,saldo_$bulan total from b_trial_balance_$tahun where no_coa IN ('2.20.02')
             UNION
-            select no_coa,nama_coa,if(saldo_$bulan < 0,saldo_$bulan,0) total from b_trial_balance_2025 where no_coa IN ('1.10.02')) a) a join (select COALESCE(rate,1) rate from masterrate where tanggal = CURRENT_DATE() and v_codecurr = 'PAJAK') b");
-        $row_blu = mysqli_fetch_array($sql_blu);
+            select no_coa,nama_coa,if(saldo_$bulan < 0,saldo_$bulan,0) total from b_trial_balance_$tahun where no_coa IN ('1.10.02')) a) a join (select COALESCE(rate,1) rate from masterrate where tanggal = CURRENT_DATE() and v_codecurr = 'PAJAK') b");
+        $row_blu = $sql_blu ? mysqli_fetch_array($sql_blu) : null; // tabel tahunnya belum ada -> kosong, tanpa warning
         $total_blu = isset($row_blu['total']) ? $row_blu['total'] :0;
         $total_convert_blu = isset($row_blu['total_convert']) ? $row_blu['total_convert'] :0;
 
@@ -2581,7 +2582,7 @@ chart.render();
         $row1 = mysqli_fetch_array($sql1);
         $limit_idr = isset($row1['fac_limit']) ? $row1['fac_limit'] :0;
 
-        $chart_bl = (abs($total_bli) + abs($saldoakhir * $rates3)) / ($limit_idr + $limit_convert) * 100;
+        $chart_bl = ($limit_idr + $limit_convert) != 0 ? (abs($total_bli) + abs($saldoakhir * $rates3)) / ($limit_idr + $limit_convert) * 100 : 0; // limit belum ada -> 0, tanpa warning
 
         ?>
 
@@ -2681,7 +2682,7 @@ series: [{
                 FROM b_trial_balance_$tahun_tb
             ");
 
-            $row = mysqli_fetch_assoc($sql);
+            $row = $sql ? mysqli_fetch_assoc($sql) : null; // tabel tahunnya belum ada -> kosong, tanpa warning
             $data[] = $row['total'] ?? 0;
         }
 

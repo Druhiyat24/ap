@@ -120,6 +120,16 @@ if (!$cfhxBarisTgl && !$cfhxBarisAkun) {   /* jawaban lama */
    Nomornya dibaca dari kepala potret (ar_doc), bukan dicari ulang - mencari
    ulang bisa menemukan potret AR yang LEBIH BARU daripada yang dipakai waktu
    angka ini dibekukan. */
+/* Catatan lembar Actual. Lembarnya SELALU dibuat, juga waktu kosong:
+   lembar yang hilang tanpa penjelasan tidak bisa dibedakan dari ekspor
+   yang rusak, dan kalimat di bawah ini yang menjelaskan kenapa kosong. */
+$cfhxAktSampai = trim((string) cfhxAmbil($info, 'aktual_sampai', ''));
+$lembarSumber['ACTUAL']['catatan'] = ($cfhxAktSampai !== '')
+    ? 'Realised bank & petty cash movements up to ' . date('j M Y', strtotime($cfhxAktSampai))
+      . '. The projection sheets cover the remaining days. Loan drawdown & repayment lines are not '
+      . 'listed here - they come from the facility simulation shown at the bottom of the report.'
+    : 'This snapshot is projection only - Weekly and Monthly have no actual section.';
+
 $cfhxArDoc = trim((string) cfhxAmbil($info, 'ar_doc'));
 /* Lembar PV AP TIDAK punya kolom Source Doc - susunannya meniru acuan, dan
    acuan tidak punya kolom itu. Nomornya ditulis di baris catatan. */

@@ -1472,8 +1472,69 @@ echo'</ul>
   <span class="menu-collapsed">VAT In</span>
   </a>';
 
+  /* PREPAID SUBLEDGER - letaknya diminta pemakai 2 Des 2026: "menu subledger
+     akan kita buat di menu subledger di bawah menu VAT In". Jadi DI SINI,
+     bukan di submenu Prepaid Expense - walaupun datanya dari sana. Masuk akal:
+     yang dicari orang di grup ini memang "rincian di balik saldo satu COA".
+
+     Hak aksesnya menumpang menurole 157 'Acct - Prepaid Expense', sama dgn
+     dua menu Prepaid lainnya - yang boleh mendaftarkan asetnya memang yang
+     perlu membaca subledgernya. Kalau suatu saat perlu dipisah, tinggal
+     didaftarkan id sendiri.
+
+     DICOCOKKAN PERSIS dgn in_array(explode(...)), BUKAN strpos(): $id di blok
+     ini STRING hasil GROUP_CONCAT, dan strpos('150', '50') ikut cocok. */
+  if (in_array('157', array_map('trim', explode(',', (string)$id)), true)) {
+      echo'<a href="../AP/prepaid_subledger.php" class="dropdown-item bg-dark text-white">
+      <span class="fa fa-fax fa-fw"></span>
+      <span class="menu-collapsed">Prepaid Expense</span>
+      </a>';
+  }
+
   echo'</ul>
   </li>';
+
+  /* ---------------------------------------------------------------- PREPAID EXPENSE
+     Menu baru (mulai 27 Nov 2026). Letaknya diminta pemakai: "buatkan saja di
+     menu accounting sub menu prepaid expense nanti ada sub menu lagi itu" -
+     jadi submenu bersarang, sebelahan dgn Sub Ledger.
+
+     RENCANANYA EMPAT BUTIR (dari mockup pemakai): Asset Registration,
+     Amortization Schedule, Automatic Journal, Prepaid Subledger. Yang sudah
+     ada DUA yang pertama; dua sisanya BELUM dipasang - menu yang mengarah
+     ke halaman kosong lebih menyusahkan daripada tidak ada.
+
+     HAK AKSESNYA menurole id 157 'Acct - Prepaid Expense', didaftarkan lewat
+     module/AP/db_migrate_LIVE_20261127_prepaid_expense.sql.
+
+     DICOCOKKAN PERSIS, bukan strpos(). Itu bukan gaya-gayaan: $id di blok ini
+     adalah STRING hasil GROUP_CONCAT (mis. "50,51,52,104"), dan strpos()
+     mencocokkan apa adanya - id '50' ikut cocok di dalam '150'. Dgn
+     in_array(explode(..)) angka berapa pun aman, dan kalau suatu hari ada
+     yang menambah id 1157 menu ini tidak ikut terbuka.
+
+     157 juga sudah dipilih supaya tidak MEMUAT id Acct lain (156 dilewati
+     karena memuat "56" = Acct - Copy saldo TB) - lihat keterangan panjangnya
+     di berkas .sql. */
+  if (in_array('157', array_map('trim', explode(',', (string)$id)), true)) {
+      echo '<li class="dropdown-submenu ">
+      <a class="dropdown-item bg-dark text-white" href="#">
+      <span class="fa fa-calendar-check-o fa-fw"></span>
+      <span class="menu-collapsed">Prepaid Expense</span>
+      </a>
+      <ul class="dropdown-menu bg-dark text-white" role="menu">
+      <a href="../AP/prepaid_registration.php" class="dropdown-item bg-dark text-white">
+      <span class="fa fa-folder-open-o fa-fw"></span>
+      <span class="menu-collapsed">Asset Registration</span>
+      </a>
+      <a href="../AP/prepaid_amortization.php" class="dropdown-item bg-dark text-white">
+      <span class="fa fa-calendar fa-fw"></span>
+      <span class="menu-collapsed">Amortization Schedule</span>
+      </a>
+      </ul>
+      </li>';
+  }
+
   if(strpos($id, '53') !== false){ // SEMENTARA tampil lagi utk pembanding (tampilan lama)
    echo'<li class="dropdown-submenu ">
    <a class="dropdown-item bg-dark text-white" href="#">

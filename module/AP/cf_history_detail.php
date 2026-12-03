@@ -174,7 +174,8 @@ function cfvKepala(kolom) {
     var h = '<tr><th>Descriptions</th><th class="cfd-num">Total</th>';
     for (var i = 0; i < kolom.length; i++) {
         var k = kolom[i];
-        h += '<th class="cfd-num' + (k.akhir_pekan ? ' cfd-wknd' : '') + '">'
+        h += '<th class="cfd-num' + (k.akhir_pekan ? ' cfd-wknd' : '')
+                                  + (k.aktual ? ' cfd-akt' : '') + '">'
            + (k.hari ? '<span class="cfd-dow">' + cfvAman(k.hari) + '</span>' : '')
            + cfvAman(k.judul) + '</th>';
     }
@@ -190,7 +191,8 @@ function cfvIsi(baris, kolom) {
            + '<th class="cfd-desc">' + label + '</th>'
            + '<td class="cfd-num cfd-tot">' + cfvAngka(b.tot) + '</td>';
         for (j = 0; j < kolom.length; j++) {
-            h += '<td class="cfd-num' + (kolom[j].akhir_pekan ? ' cfd-wknd' : '') + '">'
+            h += '<td class="cfd-num' + (kolom[j].akhir_pekan ? ' cfd-wknd' : '')
+                                      + (kolom[j].aktual ? ' cfd-akt' : '') + '">'
                + cfvAngka(b.v[j]) + '</td>';
         }
         h += '</tr>';

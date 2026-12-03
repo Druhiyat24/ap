@@ -114,7 +114,7 @@ function cfhxAmbil($a, $k, $bawaan = '')
 }
 
 /** Kepala tabel matriks; dipanggil dua kali (laporan & blok pinjaman). */
-function cfhxKepalaMatriks($l2, $r, $judulKolom, $kolAkhir)
+function cfhxKepalaMatriks($l2, $r, $judulKolom, $kolAkhir, $aktualSampai = '')
 {
     $l2->setCellValue('A' . $r, 'DESCRIPTIONS');
     $l2->mergeCells('A' . $r . ':C' . $r);
@@ -128,6 +128,20 @@ function cfhxKepalaMatriks($l2, $r, $judulKolom, $kolAkhir)
         }
     }
     cfhxKepala($l2, 'A' . $r . ':' . cfhxKol($kolAkhir) . $r);
+
+    /* Kolom hari yang isinya DATA NYATA diberi warna kepala sendiri - SESUDAH
+       cfhxKepala(), karena fungsi itu mewarnai seluruh baris dan akan menimpa
+       apa pun yang disetel sebelumnya. Warnanya tetap gelap supaya tulisan
+       putihnya terbaca; yang membedakan nadanya, bukan terangnya. */
+    $aktualSampai = (string) $aktualSampai;
+    if ($aktualSampai !== '') {
+        for ($i = 0; $i < count($judulKolom); $i++) {
+            $t = (string) $judulKolom[$i];
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $t) || $t > $aktualSampai) { continue; }
+            $l2->getStyle(cfhxKol(5 + $i) . $r)->getFill()
+               ->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FF8A5A2B');
+        }
+    }
     return $r + 1;
 }
 
@@ -215,10 +229,18 @@ function cfhxLembarProyeksi($sp, $judulLembar, $warnaTab, $kolomDef, $daftar, $p
     cfhxJudul($l2, 1, $judulBerkas, 13);
     cfhxJudul($l2, 2, 'FOR PERIOD ' . strtoupper(cfhxAmbil($info, 'periode')), 11);
     $r = 3;
-    foreach (array(array('TYPE', cfhxAmbil($info, 'type')),
-                   array('RATE', (float) cfhxAmbil($info, 'rate', 0)),
-                   array('PROFIT CENTER', cfhxAmbil($info, 'pc')),
-                   array('BANK', cfhxAmbil($info, 'bank'))) as $m) {
+    /* Batas data nyata ikut DITULIS, bukan cuma diwarnai: yang mencetak
+       lembar ini hitam-putih tidak melihat warna kepalanya sama sekali. */
+    $cfhxAkt = (string) cfhxAmbil($info, 'aktual_sampai', '');
+    $cfhxKet = array(array('TYPE', cfhxAmbil($info, 'type')),
+                     array('RATE', (float) cfhxAmbil($info, 'rate', 0)),
+                     array('PROFIT CENTER', cfhxAmbil($info, 'pc')),
+                     array('BANK', cfhxAmbil($info, 'bank')));
+    if ($cfhxAkt !== '') {
+        $cfhxKet[] = array('ACTUAL DATA UP TO',
+                           date('j M Y', strtotime($cfhxAkt)) . ' (the rest is projection)');
+    }
+    foreach ($cfhxKet as $m) {
         $l2->setCellValue('A' . $r, $m[0]);
         cfhxSel($l2, 'C', $r, $m[1], is_float($m[1]) ? CFHX_UANG : null);
         $l2->getStyle('A' . $r)->getFont()->setBold(true);
@@ -227,7 +249,7 @@ function cfhxLembarProyeksi($sp, $judulLembar, $warnaTab, $kolomDef, $daftar, $p
     $r++;
 
     $barisKepala = $r;
-    $r = cfhxKepalaMatriks($l2, $r, $judulKolom, $kolAkhir);
+    $r = cfhxKepalaMatriks($l2, $r, $judulKolom, $kolAkhir, $cfhxAkt);
     $r = cfhxTulisBaris($l2, $r, $daftar, $nk, $kolAkhir);
 
     if (count($pinjam)) {
