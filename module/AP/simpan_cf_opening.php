@@ -55,6 +55,8 @@ $_POST['end_date']   = isset($_POST['end_date']) && trim((string) $_POST['end_da
                      ? $_POST['end_date'] : $cfsTgl;
 $_POST['pc']         = 'ALL';
 $_POST['bank']       = 'ALL';
+/* type laporan diteruskan utk aturan KURS saja; mesinnya tetap jalan sbg daily */
+$_POST['type_kurs']  = isset($_POST['type']) ? $_POST['type'] : '';
 $_POST['type']       = 'daily';
 
 ob_start();

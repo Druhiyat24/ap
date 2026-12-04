@@ -23,7 +23,7 @@ $cfoTgl  = isset($_POST['start_date']) ? trim((string) $_POST['start_date']) : '
 $cfoBank = trim(isset($_POST['bank']) ? (string) $_POST['bank'] : 'ALL');
 
 /* end_date DIPAKAI APA ADANYA, tidak dipendekkan jadi satu hari. Kurs
-   laporan diambil dari kurs PAJAK terakhir yang <= tanggal To, jadi
+   laporan bergantung pada periode & type-nya (lihat mesin laporan), jadi
    memendekkan periodenya membuat modal memakai kurs yang BERBEDA dari
    laporannya - dan rekening USD lalu tampil beda puluhan juta rupiah
    antara modal dan baris OPENING. */
@@ -32,6 +32,8 @@ $_POST['end_date']   = isset($_POST['end_date']) && trim((string) $_POST['end_da
                      ? $_POST['end_date'] : $cfoTgl;
 $_POST['pc']         = isset($_POST['pc'])   ? $_POST['pc']   : 'ALL';
 $_POST['bank']       = isset($_POST['bank']) ? $_POST['bank'] : 'ALL';
+/* type laporan diteruskan utk aturan KURS saja; mesinnya tetap jalan sbg daily */
+$_POST['type_kurs']  = isset($_POST['type']) ? $_POST['type'] : '';
 $_POST['type']       = 'daily';
 
 ob_start();

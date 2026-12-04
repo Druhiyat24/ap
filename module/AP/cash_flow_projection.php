@@ -174,9 +174,10 @@ include '../header.php';
                     </div>
 
                     <!-- Rate USD TIDAK diisi di sini (permintaan pemakai 16 Nov
-                         2026). Mesinnya mengambil sendiri kurs PAJAK terakhir
-                         yang tanggalnya <= tanggal To; angkanya tetap tercetak
-                         di kepala laporan dan di Excel supaya bisa ditelusuri. -->
+                         2026). Mesinnya mengambil sendiri: monthly = kurs HARIAN
+                         akhir bulan sebelumnya, lainnya = kurs PAJAK terakhir
+                         <= tanggal To. Angka & sumbernya tercetak di kepala
+                         laporan supaya bisa ditelusuri. -->
 
                     <!-- Lebar kolom disetel supaya SELURUH saringan + tombol muat
                          dalam SATU baris di layar lebar (permintaan pemakai
@@ -654,6 +655,7 @@ function cfdCari() {
 
             var i = res.info;
             var sub = i.periode + '  \u00b7  Rate ' + Number(i.rate).toLocaleString('en-US')
+                    + (i.rate_ket ? ' (' + i.rate_ket + ')' : '')
                     + '  \u00b7  ' + i.bank;   /* profit center sudah pindah ke judul */
             /* Bagian aktualnya DISEBUT, tidak cuma diberi warna: yang mencetak
                laporan ini hitam-putih tidak melihat warnanya sama sekali. */
@@ -1079,6 +1081,7 @@ $(function () {
         var $t = $('#cfo-simpan').prop('disabled', true);
         $.post('simpan_cf_opening.php', { tanggal: $('#cfd-dari').val(),
                                           end_date: $('#cfd-sampai').val(),
+                                          type: $('#cfd-type').val(),   /* acuan kurs, sama dgn laporan */
                                           baris: JSON.stringify(baris) }, null, 'json')
             .done(function (res) {
                 /* Orang lain mengubah saldo awal selagi modal ini terbuka.

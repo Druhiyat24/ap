@@ -59,6 +59,12 @@ $cfpBank  = trim(isset($_POST['bank']) ? $_POST['bank'] : 'ALL');
 $cfpType  = strtolower(trim(isset($_POST['type']) ? $_POST['type'] : 'daily'));
 $cfpRate  = (float) str_replace(',', '', (string) (isset($_POST['rate']) ? $_POST['rate'] : 0));
 
+/* Type acuan KURS - biasanya sama dgn type laporan. Modal & simpan saldo awal
+   memanggil mesin ini sbg 'daily' (supaya tidak memakai potret), jadi type
+   laporannya dikirim lewat type_kurs; tanpa itu kurs modal beda dgn laporan. */
+$cfpTypeKurs = strtolower(trim(isset($_POST['type_kurs']) ? (string) $_POST['type_kurs'] : ''));
+if ($cfpTypeKurs === '') { $cfpTypeKurs = $cfpType; }
+
 /* Nama profit center untuk judul laporan - sama persis dgn tulisan di
    dropdown halamannya. Judul TIDAK memakai nama perusahaan karena laporan
    ini melayani Garment maupun Knitting dari satu halaman. */
@@ -139,18 +145,33 @@ if ($cfpApPotret) {
     $cfpApBaris = $cfpApPotret['baris'];
 }
 
-/* KURS USD TIDAK LAGI DIISI DI LAYAR (permintaan pemakai 16 Nov 2026):
-   diambil sendiri dari kurs PAJAK terakhir yang tanggalnya <= tanggal To -
-   periode lampau memakai kurs saat itu, periode depan memakai kurs terakhir
-   yang ada. Angkanya TETAP dicetak di kepala laporan & di Excel supaya bisa
-   ditelusuri; yang hilang cuma kotak isiannya. */
+/* KURS USD TIDAK DIISI DI LAYAR (permintaan pemakai 16 Nov 2026) - diambil
+   sendiri:
+   - monthly : kurs HARIAN akhir bulan SEBELUM periode (Des 2026 -> 30 Nov
+               2026), diminta pemakai 4 Des 2026. Sama dgn aturan bagian AR
+               (_tanggal_rate di cf_ar_engine.php). Dihitung dari tanggal 1
+               bulan periode mundur sehari - JANGAN '-1 month'. Kalau hari
+               itu kosong, mundur ke tanggal terisi terakhir.
+   - lainnya : kurs PAJAK terakhir yang tanggalnya <= tanggal To (aturan lama).
+   Angka & sumbernya dicetak di kepala laporan supaya bisa ditelusuri. */
+$cfpRateKet = '';
 if ($cfpRate <= 0) {
-    $cfpR = mysqli_fetch_assoc(mysqli_query($conn2,
-        "select rate from masterrate where curr = 'USD' and v_codecurr = 'PAJAK'
-           and tanggal <= '$cfpAkhir' order by tanggal desc limit 1"));
+    if ($cfpTypeKurs === 'monthly') {
+        $cfpTglRate = date('Y-m-d', strtotime(date('Y-m-01', strtotime($cfpMulai)) . ' -1 day'));
+        $cfpJenisRate = 'HARIAN';
+        $cfpR = mysqli_fetch_assoc(mysqli_query($conn2,
+            "select tanggal, rate from masterrate where curr = 'USD' and v_codecurr = 'HARIAN'
+               and tanggal <= '$cfpTglRate' and rate > 0 order by tanggal desc limit 1"));
+    } else {
+        $cfpJenisRate = 'PAJAK';
+        $cfpR = mysqli_fetch_assoc(mysqli_query($conn2,
+            "select tanggal, rate from masterrate where curr = 'USD' and v_codecurr = 'PAJAK'
+               and tanggal <= '$cfpAkhir' order by tanggal desc limit 1"));
+    }
     $cfpRate = $cfpR ? (float) $cfpR['rate'] : 0;
+    if ($cfpR) { $cfpRateKet = $cfpJenisRate . ' ' . date('j M Y', strtotime($cfpR['tanggal'])); }
 }
-if ($cfpRate <= 0) { if (cfpKeluar('No USD tax rate is available for this period.')) { return; } }
+if ($cfpRate <= 0) { if (cfpKeluar('No USD rate is available for this period.')) { return; } }
 
 /* ---------------------------------------------------------------------------
    2. DAFTAR AKUN (bank + kas) - dari pustaka bersama cf_akun_lib.php.
@@ -1114,6 +1135,7 @@ echo json_encode(array(
     'info'     => array(
         'periode'    => date('j M Y', strtotime($cfpMulai)) . ' - ' . date('j M Y', strtotime($cfpAkhir)),
         'rate'       => $cfpRate,
+        'rate_ket'   => $cfpRateKet,   /* sumber kursnya, mis. "HARIAN 30 Nov 2026" */
         /* pc      = kodenya, untuk baris PROFIT CENTER
            pc_label = namanya, untuk judul. Judul tidak boleh memakai nama
            perusahaan: laporan ini melayani Garment maupun Knitting. */
