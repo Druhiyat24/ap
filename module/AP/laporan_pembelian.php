@@ -272,13 +272,16 @@
         $tgl_bpb = $row['bpbdate'];
         $tanggal_aju = $row['tanggal_aju'];
         $curr = $row['curr']; 
-        $sql_rate = mysqli_query($conn1,"select rate from masterrate where v_codecurr = 'PAJAK' and tanggal = '$tgl_bpb'");
-        $row_rate = mysqli_fetch_array($sql_rate);
-        $rate = isset($row_rate['rate']) ? $row_rate['rate'] : 1;
-        if ($curr == 'USD') {
-            $rates = $rate;
-        }else{
-            $rates = '1';
+        /* Kurs PAJAK dari ap_masterrate, dibaca PER MATA UANG (dulu masterrate
+           tanpa curr & hanya USD yang dikonversi -> RMB tetap kurs 1).
+           Tanggal terakhir yang <= tanggal BPB, karena kurs RMB tidak ada tiap hari. */
+        $rates = 1;
+        if ($curr != 'IDR' && $curr != '') {
+            $curr_esc = addslashes($curr);
+            $sql_rate = mysqli_query($conn1,"select rate from ap_masterrate where v_codecurr = 'PAJAK' and curr = '$curr_esc'
+                and tanggal <= '$tgl_bpb' and rate > 0 order by tanggal desc limit 1");
+            $row_rate = $sql_rate ? mysqli_fetch_array($sql_rate) : null;
+            $rates = isset($row_rate['rate']) ? $row_rate['rate'] : 1;
         }
         $dpp_idr = $row['dpp'] * $rates;
         $ppn_idr = $row['ppn'] * $rates;

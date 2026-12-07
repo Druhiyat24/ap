@@ -2876,9 +2876,11 @@ $menuGroups = [
                         ['name' => 'so', 'desc' => 'Sales Order terkait.'],
                         ['name' => 'jo_det', 'desc' => 'Detail Job Order.'],
                         ['name' => 'bpb_new', 'desc' => 'Status pencocokan BPB ke invoice/faktur pajak supplier.'],
+                        ['name' => 'ap_masterrate', 'desc' => 'Kurs PAJAK per mata uang untuk kolom Rate &amp; nilai IDR (sejak 7 Des 2026; dulu masterrate).'],
                     ],
                     'notes' => [
                         'Punya kembaran ekspor Excel (ekspor_lap_pembelian*.php) dan varian ringkas "Global" (laporan_pembelian_global.php).',
+                        'Perbaikan (7 Des 2026) &mdash; RMB (DAN MATA UANG ASING LAIN) IKUT DIKONVERSI KE IDR. Pemakai melapor BPB RMB tidak terkonversi. Sebabnya dua: kurs dibaca dari <code>masterrate</code> tanpa menyaring <code>curr</code>, dan hanya baris <code>curr = USD</code> yang dikalikan kurs - selain USD selalu kurs 1. Sekarang kurs dibaca dari <code>ap_masterrate</code>, <code>v_codecurr = PAJAK</code>, <b>sesuai mata uang BPB-nya</b>, memakai tanggal terakhir yang &lt;= tanggal BPB (bukan tanggal persis): kurs RMB di produksi cuma 2 baris (8 Sep 2025 &amp; 2 Nov 2026), jadi pencocokan tanggal persis hampir selalu jatuh ke 1. USD tidak berubah (kurs PAJAK USD ada tiap hari). IDR/curr kosong tetap 1. Mata uang yang kursnya belum pernah diinput (mis. HKD, 16 BPB di 2026) tetap 1 sampai kursnya diinput - tidak perlu ubah kode lagi. Diterapkan SAMA di 4 berkas: laporan_pembelian.php, laporan_pembelian_global.php, ekspor_lap_pembelian.php, ekspor_lap_pembelian_global.php. Dicek ke produksi: GEN/IN/1126/03396 (RMB, 2 Nov 2026) kurs 1 &rarr; 2.701,48; GEN/IN/0126/00099 (RMB, 14 Jan 2026) 1 &rarr; 2.288,11 (kurs 8 Sep 2025, belum ada yang lebih baru).',
                     ],
                 ],
             ],
