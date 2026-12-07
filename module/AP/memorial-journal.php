@@ -1122,7 +1122,7 @@
     document.getElementById('btnsync_fx').onclick = function() {
         Swal.fire({
             title: "Sync FX Revaluation Journal?",
-            text: "This recalculates and posts (insert/update) all three FX revaluation journals up to today - BANK accounts, AP payables and AR receivables. Safe to repeat; existing journals are rewritten, never duplicated. Continue?",
+            text: "This recalculates and posts (insert/update) all three FX revaluation journals up to today - BANK accounts, AP payables and AR receivables - and also posts the daily PREPAID EXPENSE amortization up to yesterday. Safe to repeat; existing journals are rewritten, never duplicated. Continue?",
             icon: "warning",
             showCancelButton: true,
             confirmButtonText: "Yes, Sync",
@@ -1169,6 +1169,41 @@
                         return html;
                     }
 
+                    /* Prepaid bentuknya lain dari AP/AR - yang dihitung HARI
+                       dan dokumen, bukan insert/update - jadi perendernya
+                       sendiri. Batas tanggalnya juga beda (kemarin, bukan hari
+                       ini), dan itu ditulis terang supaya tidak terbaca sbg
+                       jurnal yang kurang sehari. */
+                    function barisPrepaid(d) {
+                        if (!d) return '';
+                        if (!d.ok) {
+                            return '<div style="margin-top:8px"><b>PREPAID (amortisasi)</b> &mdash; ' +
+                                '<span style="color:#c00000">gagal: ' + (d.message || '-') + '</span></div>';
+                        }
+                        var isi;
+                        if (d.reg === 0)      { isi = 'belum ada registrasi'; }
+                        else if (d.hari === 0){ isi = 'sudah terjurnal semua (' + d.sudah + ' registrasi)'; }
+                        else {
+                            isi = d.hari + ' hari, ' + d.baris + ' baris, ' +
+                                  Number(d.nilai).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                            if (d.sudah) { isi += ' (' + d.sudah + ' registrasi sudah terjurnal)'; }
+                        }
+                        var html = '<div style="margin-top:8px"><b>PREPAID (amortisasi)</b> &mdash; ' + isi +
+                                   '<span style="color:#6b7280;font-size:12px"> s/d ' + d.sampai + '</span></div>';
+                        /* Isinya nomor PERTAMA & TERAKHIR, bukan seluruhnya -
+                           ppd_amo_post() memang sudah meringkasnya. Jadi jangan
+                           ditulis jumlahnya di sini, nanti terbaca sbg "cuma 2
+                           dokumen" padahal bisa enam. */
+                        if (d.dokumen && d.dokumen.length) {
+                            html += '<div style="font-size:12px">&nbsp;&nbsp;' +
+                                    d.dokumen.join(' &hellip; ') + '</div>';
+                        }
+                        if (d.warning && d.warning.length) {
+                            html += '<div style="color:#8a6d3b;font-size:12px">' + d.warning.join('<br>') + '</div>';
+                        }
+                        return html;
+                    }
+
                     var detail = (res.per_account || []).map(function(a) {
                         return '&nbsp;&nbsp;' + a.account + ': ' + a.count + ' jurnal';
                     }).join('<br>');
@@ -1178,7 +1213,8 @@
                         res.total_insert + ' baru, ' + res.total_update + ' update)</div>' +
                         (detail ? '<div style="font-size:12px">' + detail + '</div>' : '') +
                         barisBagian('AP (utang usaha)', res.ap) +
-                        barisBagian('AR (piutang usaha)', res.ar);
+                        barisBagian('AR (piutang usaha)', res.ar) +
+                        barisPrepaid(res.prepaid);
 
                     Swal.fire({
                         icon: res.ok ? 'success' : 'warning',

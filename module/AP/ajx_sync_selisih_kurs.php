@@ -7,12 +7,18 @@ header('Content-Type: application/json');
 
 // Trigger MANUAL (tombol FX Revaluation di memorial-journal.php) - proses sama
 // persis dengan sync_selisih_kurs_scheduler.php yang jalan tiap malam, dan
-// mengerjakan TIGA hal yang sama berurutan:
-//   1. BANK - saldo rekening USD      (fxsk_functions.php)
-//   2. AP   - saldo utang usaha USD   (fxap_functions.php)
-//   3. AR   - saldo piutang usaha USD (fxar_functions.php)
+// mengerjakan EMPAT hal yang sama berurutan:
+//   1. BANK    - saldo rekening USD        (fxsk_functions.php)
+//   2. AP      - saldo utang usaha USD     (fxap_functions.php)
+//   3. AR      - saldo piutang usaha USD   (fxar_functions.php)
+//   4. PREPAID - amortisasi harian 1.51.xx (prepaid_amo_functions.php)
 // Ditambahkan AP & AR pada 25 Nov 2026 - sebelumnya tombol ini hanya
-// mengerjakan bank, padahal scheduler malamnya sudah bertiga.
+// mengerjakan bank, padahal scheduler malamnya sudah bertiga. PREPAID
+// ditambahkan 7 Des 2026 dgn alasan yang sama persis: otomatisnya sudah lama
+// menumpang scheduler ini, jadi tombol manualnya ikut di sini juga - diminta
+// pemakai ("tombol jurnal manual nya itu ikut tombol FX ya yang di memorial
+// jurnal ya kan otomatis nya juga ikut FX"). module/AP/prepaid_amo_run.php
+// tetap ada sbg jalan masuk terpisah, tapi bukan lagi satu-satunya.
 //
 // Tiap bagian dibungkus try/catch sendiri, jadi kalau AP atau AR bermasalah
 // hasil bank yang sudah tersimpan tidak ikut batal. Dipanggil manual kapan
@@ -120,6 +126,80 @@ foreach ($bagian as $b) {
     $ringkas[$b['kode']] = $hasilBagian;
 }
 
+// --------------------------------------------------- amortisasi PREPAID --
+// Salinan alur bagian PREPAID di sync_selisih_kurs_scheduler.php. Dibungkus
+// try/catch sendiri seperti AP & AR, jadi kalau prepaid bermasalah hasil bank,
+// AP dan AR yang sudah tersimpan tidak ikut batal.
+//
+// DUA BEDA YANG DISENGAJA dgn tiga bagian di atas:
+//
+//   1. BATASNYA KEMARIN, bukan $endDate (hari ini). Beban sebuah hari baru
+//      jatuh sesudah harinya lewat - aturan yang sama dipakai scheduler, satu
+//      tempat: ppd_amo_sampai(). Jadi menekan tombol ini jam berapa pun hari
+//      ini TIDAK akan menjurnal hari ini.
+//   2. Tanggal yang periodenya sudah ditutup TIDAK dilewati, tapi DIGESER ke
+//      periode Open terdekat. Revaluasi kurs menghitung ulang seluruh saldo
+//      jadi hari yang dilewati sembuh sendiri; amortisasi tidak - hari yang
+//      dilewati berarti beban yang hilang selamanya. Pergeseran itu dikirim
+//      balik sbg peringatan supaya kelihatan, bukan terjadi diam-diam.
+//
+// Aman diulang: hari yang sudah terjurnal dilewati (kunci reff_doc +
+// reff_date), jadi menekan tombolnya sepuluh kali tidak menggandakan apa pun.
+$ppd = ['ok' => false, 'sampai' => '', 'hari' => 0, 'baris' => 0, 'nilai' => 0,
+        'dokumen' => [], 'sudah' => 0, 'reg' => 0, 'warning' => []];
+try {
+    require __DIR__ . '/prepaid_amo_functions.php';
+
+    if (!ppd_amo_siap($conn1)) {
+        // Kode sudah naik tapi migrasinya belum dijalankan - dikatakan
+        // terang-terangan, jangan sampai terbaca sebagai "tidak ada amortisasi".
+        throw new Exception('tabel ap_prepaid_reg_h / ap_prepaid_reg_d belum ada - jalankan db_migrate_LIVE_20261127_prepaid_expense.sql dulu');
+    }
+
+    $ppdSampai      = ppd_amo_sampai();
+    $ppd['sampai']  = date('d-M-Y', strtotime($ppdSampai));
+    $hasilPpd       = ppd_amo_hitung($conn1, $ppdSampai);
+    $ppd['warning'] = $hasilPpd['peringatan'];
+
+    if (empty($hasilPpd['reg'])) {
+        $ppd['ok'] = true;                 // tidak ada registrasi = bukan kegagalan
+    } else {
+        $postPpd = ppd_amo_post($conn1, $hasilPpd, $user);
+        if (!$postPpd['ok']) {
+            throw new Exception($postPpd['message']);
+        }
+        $dok = [];
+        foreach ($postPpd['reg'] as $r) {
+            $ppd['reg']++;
+            if ($r['hari'] == 0) { $ppd['sudah']++; continue; }
+            $ppd['hari'] += $r['hari'];
+            /* ppd_amo_post() SUDAH meringkas daftar nomornya untuk log: kalau
+               lebih dari satu ia jadi array(pertama, '... terakhir'). Awalan
+               '... ' itu dibuang di sini - kalau tidak, nomornya masuk daftar
+               sbg "... PE/NAG/1226/00006" dan terbaca seperti nomor dokumen
+               yang aneh di layar. Yang tersisa: nomor pertama & terakhir yang
+               sungguhan, dan itu memang yang berguna dilihat. */
+            foreach ($r['doc'] as $d) {
+                $dok[ltrim((string) $d, '. ')] = true;
+            }
+            // Bulan yang periodenya tutup - jurnalnya menumpuk di tanggal
+            // lain, dan itu harus kelihatan.
+            foreach ($r['geser'] as $bln => $ke) {
+                $ppd['warning'][] = $r['no_reg'] . ' ' . $bln . ' periode tutup, digeser ke ' . $ke;
+            }
+        }
+        ksort($dok);
+        $ppd['dokumen'] = array_keys($dok);
+        $ppd['baris']   = $postPpd['baris'];
+        $ppd['nilai']   = round($postPpd['nilai'], 2);
+        $ppd['ok']      = true;
+    }
+} catch (Throwable $e) {
+    $ppd['ok']      = false;
+    $ppd['message'] = $e->getMessage();
+    $errors[]       = 'PREPAID: ' . $e->getMessage();
+}
+
 echo json_encode([
     'ok'           => empty($errors),
     'end_date'     => date('d-M-Y', strtotime($endDate)),
@@ -129,5 +209,6 @@ echo json_encode([
     'per_account'  => $perAccount,
     'ap'           => $ringkas['ap'],
     'ar'           => $ringkas['ar'],
+    'prepaid'      => $ppd,
     'errors'       => $errors,
 ]);
