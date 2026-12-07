@@ -36,6 +36,24 @@ $fEnd   = ($isPost && !empty($_POST['end_date']))   ? ppd_tgl_in($_POST['end_dat
 if (!$fStart) { $fStart = date('Y-m-01'); }
 if (!$fEnd)   { $fEnd   = date('Y-m-t'); }
 
+/* LANTAI TANGGAL FILTER = PPD_CUT_OFF (1 Des 2026), diminta pemakai 7 Des
+   2026 ("kunci saja filter nya minimum isi 1 desember"). Sebelum tanggal itu
+   menu prepaid memang tidak punya data: registrasinya belum ada dan jurnal
+   lamanya sengaja tidak dibaca, jadi rentang yang lebih tua cuma menghasilkan
+   tabel kosong yang terbaca seperti laporan rusak.
+
+   DIKUNCI DI TIGA LAPIS, dan ketiganya perlu: datepicker-nya (tanggal lama
+   tidak bisa diklik), nilai bawaannya, dan DI SERVER lewat ppd_dari_efektif()
+   - yang terakhir yang sebenarnya mengikat, karena pembatasan yang cuma di
+   layar gampang dilewati dgn mengirim POST langsung. */
+$lantai = ppd_dari_efektif($fStart);
+/* $fEnd hanya ikut didorong kalau IA SENDIRI di bawah CUT-OFF -
+   itu tandanya seluruh rentangnya sebelum cut-off. Rentang yang memang
+   TERBALIK (dua-duanya sudah di atas cut-off) sengaja dibiarkan salah
+   supaya tetap ditolak, bukan dibetulkan diam-diam. */
+if ($fEnd && $fEnd < PPD_CUT_OFF) { $fEnd = PPD_CUT_OFF; }
+$fStart = $lantai;
+
 $COA = $siap ? ppd_coa_prepaid($conn1) : array();
 ?>
 
@@ -270,7 +288,12 @@ $COA = $siap ? ppd_coa_prepaid($conn1) : array();
 <script>
 $(function () {
 
-  $('.tanggal').datepicker({ format: 'dd M yyyy', autoclose: true, todayHighlight: true });
+  $('.tanggal').datepicker({
+    format: 'dd M yyyy', autoclose: true, todayHighlight: true,
+    /* Lantainya dicetak dari PPD_CUT_OFF, tidak ditulis mati - begitu tetapan
+       itu digeser, kedua kotak tanggal ikut bergeser sendiri. */
+    startDate: '<?php echo date('d M Y', strtotime(PPD_CUT_OFF)); ?>'
+  });
 
   /* Kolom uang ditulis SEKALI di sini (0-based), lalu dipakai bersama oleh
      perender sel dan baris GRAND TOTAL - kalau dua tempat menulis daftarnya

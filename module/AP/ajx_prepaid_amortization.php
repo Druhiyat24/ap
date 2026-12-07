@@ -40,6 +40,18 @@ $f_sampai = ppd_tgl_in(isset($_POST['to'])   ? $_POST['to']   : '');
 
 /* Rentang terbalik/kosong TIDAK dianggap kesalahan sistem - tabelnya
    dikosongkan dan alasannya dikirim, halamannya yang menampilkan. */
+/* Lantai 1 Des 2026 (PPD_CUT_OFF) diulang DI SERVER, tidak percaya layar:
+   kunci di datepicker gampang dilewati dgn mengirim POST/GET langsung. */
+if ($f_dari) {
+    $lantai = ppd_dari_efektif($f_dari);
+    /* $f_sampai hanya ikut didorong kalau IA SENDIRI di bawah CUT-OFF -
+       itu tandanya seluruh rentangnya sebelum cut-off. Rentang yang memang
+       TERBALIK (dua-duanya sudah di atas cut-off) sengaja dibiarkan salah
+       supaya tetap ditolak, bukan dibetulkan diam-diam. */
+    if ($f_sampai && $f_sampai < PPD_CUT_OFF) { $f_sampai = PPD_CUT_OFF; }
+    $f_dari = $lantai;
+}
+
 if (!$f_dari || !$f_sampai || $f_dari > $f_sampai) {
     $kosong['pesan'] = 'invalid';
     echo json_encode($kosong);
