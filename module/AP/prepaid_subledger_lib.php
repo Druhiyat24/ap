@@ -208,6 +208,43 @@ function psl_kumulatif($alokasi, $total_idr, $start, $end, $d)
     return round($j, 2);
 }
 
+/* Kolom `ap_prepaid_reg_h.start_asli` dibawa inject saldo awal 7 Des 2026, jadi
+   ia BELUM TENTU ada - di salinan yang belum dimigrasi, atau di produksi
+   sebelum berkas inject-nya dijalankan. Diperiksa sekali per permintaan
+   halaman; kalau tidak ada, query-nya memilih NULL dan kolom Original Start
+   jatuh ke start_date-nya sendiri. Tanpa penjaga ini seluruh Sub Ledger mati
+   dgn "Unknown column" di lingkungan yang belum dimigrasi. */
+function psl_ada_start_asli($conn)
+{
+    static $ada = null;
+    if ($ada !== null) { return $ada; }
+    $q   = mysqli_query($conn, "SHOW COLUMNS FROM ap_prepaid_reg_h LIKE 'start_asli'");
+    $ada = (bool) ($q && mysqli_num_rows($q));
+    return $ada;
+}
+
+/* Bulan amortisasi BENAR-BENAR mulai, untuk kolom Original Start.
+
+   Saldo awal punya DUA tanggal mulai: `start_date` 1 Des 2026 - tanggal
+   jurnalnya mulai, dan itu yang dipakai seluruh angka di laporan ini - dan
+   `start_asli`, bulan amortisasinya mulai menurut dokumennya sendiri (Jan s/d
+   Okt 2026). Yang ditampilkan di sini yang KEDUA, diminta pemakai 7 Des 2026.
+
+   Registrasi biasa start_asli-nya NULL: ia memang mulai di tanggal yang
+   tertulis, tidak ada "asli" yang berbeda - jadi dijatuhkan ke start_date dan
+   kolomnya tetap terisi, bukan tanda hubung sebaris-baris.
+
+   DITAMPILKAN SBG BULAN, bukan tanggal penuh ("awal nya itu bulan kapan").
+   Start & End amortisasi yang berbentuk tanggal memang sudah dibuang dari
+   laporan ini 2 Des 2026 ("start date end date dimenu subledger tidak perlu")
+   - yang ini kolom lain, dan pertanyaannya juga lain. */
+function psl_bulan_mulai($asli, $start)
+{
+    $pakai = (!empty($asli) && $asli != '0000-00-00') ? $asli : $start;
+    if (empty($pakai) || $pakai == '0000-00-00') { return '-'; }
+    return date('M Y', strtotime($pakai));
+}
+
 function psl_baris($conn, $dari, $sampai, $f = array())
 {
     $out = array();
@@ -229,7 +266,8 @@ function psl_baris($conn, $dari, $sampai, $f = array())
         "SELECT h.no_reg, h.reg_date, h.no_bankout, h.bankout_date, h.no_coa,
                 COALESCE(h.reff_doc, '') reff_doc, COALESCE(h.profit_center, '') profit_center,
                 h.curr, h.rate, h.amount, h.amount_idr,
-                h.start_date, h.end_date, h.days, COALESCE(h.keterangan, '') keterangan
+                h.start_date, h.end_date, h.days, COALESCE(h.keterangan, '') keterangan,
+                " . (psl_ada_start_asli($conn) ? 'h.start_asli' : 'NULL') . " start_asli
            FROM ap_prepaid_reg_h h
           WHERE " . implode(' AND ', $w) . "
           ORDER BY h.bankout_date, h.no_reg");
@@ -308,6 +346,8 @@ function psl_baris($conn, $dari, $sampai, $f = array())
             'no_coa'       => $r['no_coa'],
             'coa_nama'     => isset($COA_NAMA[$r['no_coa']]) ? $COA_NAMA[$r['no_coa']] : '',
             'profit_center'=> $r['profit_center'],
+            'start_asli'   => (string) $r['start_asli'],
+            'mulai_asli'   => psl_bulan_mulai($r['start_asli'], $r['start_date']),
             'start_date'   => $r['start_date'],
             'end_date'     => $r['end_date'],
             'days'         => (int) $r['days'],
@@ -360,6 +400,7 @@ function psl_baris($conn, $dari, $sampai, $f = array())
             'no_coa' => $y['coa'],
             'coa_nama' => isset($COA_NAMA[$y['coa']]) ? $COA_NAMA[$y['coa']] : '',
             'profit_center' => $y['pc'],
+            'start_asli' => '', 'mulai_asli' => '-',
             'start_date' => '', 'end_date' => '', 'days' => 0,
             'keterangan' => implode(' | ', array_keys($y['ket'])),
             'curr' => $y['curr'], 'rate' => $rate,

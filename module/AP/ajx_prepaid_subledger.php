@@ -2,15 +2,20 @@
 /* ============================================================================
    Isi tabel SUB LEDGER - PREPAID EXPENSE (DataTables).
 
-   Balikannya { "data": [ [ ...21 kolom... ], ... ] } - satu baris = satu array
-   21 elemen, URUTANNYA HARUS SAMA dgn kepala tabel di prepaid_subledger.php:
+   Balikannya { "data": [ [ ...22 kolom... ], ... ] } - satu baris = satu array
+   22 elemen, URUTANNYA HARUS SAMA dgn kepala tabel di prepaid_subledger.php:
 
       0 Bank Out No | 1 Bank Out Date | 2 Prepaid COA | 3 Profit Center
-      Beginning    :  4 Currency |  5 Amount OCY |  6 Eqv IDR
-      Addition     :  7 Currency |  8 Amount OCY |  9 Eqv IDR
-      Amortization : 10 Currency | 11 Amount OCY | 12 Eqv IDR
-      Adjustment   : 13 Doc No | 14 Date | 15 Currency | 16 Amount OCY | 17 Eqv IDR
-      Ending       : 18 Currency | 19 Amount OCY | 20 Eqv IDR
+      4 Original Start  <- bulan amortisasi mulai menurut dokumennya
+      Beginning    :  5 Currency |  6 Amount OCY |  7 Eqv IDR
+      Addition     :  8 Currency |  9 Amount OCY | 10 Eqv IDR
+      Amortization : 11 Currency | 12 Amount OCY | 13 Eqv IDR
+      Adjustment   : 14 Doc No | 15 Date | 16 Currency | 17 Amount OCY | 18 Eqv IDR
+      Ending       : 19 Currency | 20 Amount OCY | 21 Eqv IDR
+
+   KOLOM 4 DITAMBAH 7 Des 2026 - semua indeks sesudahnya BERGESER SATU. Kalau
+   kolom lain ditambah lagi, KOL_IDR/KOL_OCY di prepaid_subledger.php, rentang
+   nth-child di CSS-nya, dan peta huruf di ekspor harus ikut digeser.
 
 TIGA KOLOM MILIK REGISTRASI SENGAJA TIDAK IKUT - nomor registrasi, tanggal
    registrasi dan keterangan (diminta pemakai 2 Des 2026, satu per satu:
@@ -56,6 +61,7 @@ foreach ($baris as $b) {
         $b['bankout_date'] ? date('d M Y', strtotime($b['bankout_date'])) : '-',
         $b['no_coa'] . ($b['coa_nama'] !== '' ? ' - ' . $b['coa_nama'] : ''),
         $b['profit_center'] !== '' ? $b['profit_center'] : '-',
+        $b['mulai_asli'],
 
         $b['curr'], (float) $b['beg_ocy'], (float) $b['beg_idr'],
         $b['curr'], (float) $b['add_ocy'], (float) $b['add_idr'],

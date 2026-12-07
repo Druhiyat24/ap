@@ -100,11 +100,11 @@ $COA = $siap ? ppd_coa_prepaid($conn1) : array();
 .app-dt-scroll{ overflow-x:auto; }
 
 /* ---- Warna latar per GRUP pada sel data ---- */
-#tblPsl tbody td:nth-child(n+5):nth-child(-n+7)  { background:#f1f5f9; } /* Beginning     */
-#tblPsl tbody td:nth-child(n+8):nth-child(-n+10) { background:#ecfdf3; } /* Addition (in) */
-#tblPsl tbody td:nth-child(n+11):nth-child(-n+13){ background:#fef2f2; } /* Amortization  */
-#tblPsl tbody td:nth-child(n+14):nth-child(-n+18){ background:#fffbeb; } /* Adjustment    */
-#tblPsl tbody td:nth-child(n+19):nth-child(-n+21){ background:#f0f9ff; } /* Ending        */
+#tblPsl tbody td:nth-child(n+6):nth-child(-n+8)  { background:#f1f5f9; } /* Beginning     */
+#tblPsl tbody td:nth-child(n+9):nth-child(-n+11) { background:#ecfdf3; } /* Addition (in) */
+#tblPsl tbody td:nth-child(n+12):nth-child(-n+14){ background:#fef2f2; } /* Amortization  */
+#tblPsl tbody td:nth-child(n+15):nth-child(-n+19){ background:#fffbeb; } /* Adjustment    */
+#tblPsl tbody td:nth-child(n+20):nth-child(-n+22){ background:#f0f9ff; } /* Ending        */
 #tblPsl tbody tr:hover td{ filter:brightness(.975); }
 
 /* ---- EMPAT kolom pertama DIBEKUKAN, berhenti di Profit Center (diminta
@@ -143,11 +143,11 @@ $COA = $siap ? ppd_coa_prepaid($conn1) : array();
 #tblPsl tfoot th.num{ text-align:right; font-variant-numeric:tabular-nums; }
 #tblPsl tfoot th:nth-child(-n+4){ position:sticky; z-index:2; background:#e2e8f0; text-align:left; }
 /* warna grup senada tbody, sedikit lebih pekat supaya terbaca sbg total */
-#tblPsl tfoot th:nth-child(n+5):nth-child(-n+7)  { background:#e2e8f0; }
-#tblPsl tfoot th:nth-child(n+8):nth-child(-n+10) { background:#d7f5e4; }
-#tblPsl tfoot th:nth-child(n+11):nth-child(-n+13){ background:#fde2e2; }
-#tblPsl tfoot th:nth-child(n+14):nth-child(-n+18){ background:#fdf0cf; }
-#tblPsl tfoot th:nth-child(n+19):nth-child(-n+21){ background:#d8eefc; }
+#tblPsl tfoot th:nth-child(n+6):nth-child(-n+8)  { background:#e2e8f0; }
+#tblPsl tfoot th:nth-child(n+9):nth-child(-n+11) { background:#d7f5e4; }
+#tblPsl tfoot th:nth-child(n+12):nth-child(-n+14){ background:#fde2e2; }
+#tblPsl tfoot th:nth-child(n+15):nth-child(-n+19){ background:#fdf0cf; }
+#tblPsl tfoot th:nth-child(n+20):nth-child(-n+22){ background:#d8eefc; }
 #tblPsl tfoot th:nth-child(21){ color:#1E3A8A; }
 #tblPsl tfoot .ftot-label{ color:#1e3a8a; letter-spacing:.3px; }
 #tblPsl tfoot .ftot-sub{ font-weight:600; color:#94a3b8; font-size:11px; }
@@ -227,6 +227,7 @@ $COA = $siap ? ppd_coa_prepaid($conn1) : array();
             <th rowspan="2">Bank Out Date</th>
             <th rowspan="2" style="text-align:left;">Prepaid COA</th>
             <th rowspan="2">Profit Center</th>
+            <th rowspan="2">Original Start</th>
             <th class="grp" colspan="3">Beginning Balance</th>
             <th class="grp" colspan="3">Addition</th>
             <th class="grp" colspan="3">Amortization</th>
@@ -246,7 +247,7 @@ $COA = $siap ? ppd_coa_prepaid($conn1) : array();
           <tr>
             <th class="ftot-label">GRAND TOTAL</th>
             <th class="ftot-sub" id="pslFootCount"></th>
-            <th></th><th></th>
+            <th></th><th></th><th></th>
             <th></th><th class="num"></th><th class="num"></th>
             <th></th><th class="num"></th><th class="num"></th>
             <th></th><th class="num"></th><th class="num"></th>
@@ -276,8 +277,8 @@ $(function () {
      perender sel dan baris GRAND TOTAL - kalau dua tempat menulis daftarnya
      sendiri-sendiri, satu kolom yang lupa ditambah langsung membuat totalnya
      salah tanpa ada yang kelihatan aneh. */
-  var KOL_IDR  = [6, 9, 12, 17, 20];
-  var KOL_OCY  = [5, 8, 11, 16, 19];
+  var KOL_IDR  = [7, 10, 13, 18, 21];
+  var KOL_OCY  = [6, 9, 12, 17, 20];
   var KOL_UANG = KOL_OCY.concat(KOL_IDR);
 
   function nf(v) {
@@ -295,7 +296,7 @@ $(function () {
     processing: true,
     autoWidth: false,
     /* Bawaannya 10, bukan 25 (diminta pemakai 3 Des 2026). Tabelnya selebar
-       21 kolom dan harus digulir ke samping - 25 baris sekaligus membuat
+       22 kolom dan harus digulir ke samping - 25 baris sekaligus membuat
        halamannya memanjang jauh ke bawah sementara kolom kanannya belum
        kelihatan. Pilihan lain tetap ada di dropdown Show. */
     pageLength: 10,
