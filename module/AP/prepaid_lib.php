@@ -1366,6 +1366,42 @@ function ppd_sehari_sebelum($d)
 
    $f boleh memuat 'coa' (COA prepaid) - saringan tambahan yang sudah
    dipakai halaman lain lewat tautan ?coa=... */
+/* Kolom `ap_prepaid_reg_h.start_asli` dibawa inject saldo awal 7 Des 2026, jadi
+   ia BELUM TENTU ada - di salinan yang belum dimigrasi, atau di produksi
+   sebelum berkas inject-nya dijalankan. Diperiksa sekali per permintaan
+   halaman; kalau tidak ada, query-nya memilih NULL. Tanpa penjaga ini menu
+   Amortization Schedule mati dgn "Unknown column" di lingkungan yang belum
+   dimigrasi. */
+function ppd_ada_start_asli($conn)
+{
+    static $ada = null;
+    if ($ada !== null) { return $ada; }
+    $q   = mysqli_query($conn, "SHOW COLUMNS FROM ap_prepaid_reg_h LIKE 'start_asli'");
+    $ada = (bool) ($q && mysqli_num_rows($q));
+    return $ada;
+}
+
+/* Bulan amortisasi BENAR-BENAR mulai, untuk kolom Original Start di menu
+   Amortization Schedule.
+
+   Saldo awal punya DUA tanggal mulai: `start_date` 1 Des 2026 - tanggal
+   jurnalnya mulai, dan itu yang dipakai SELURUH hitungan jadwal - dan
+   `start_asli`, bulan amortisasinya mulai menurut dokumennya sendiri (Jan s/d
+   Okt 2026). Yang ditampilkan kolom ini yang KEDUA, diminta pemakai 7 Des 2026.
+
+   Registrasi biasa start_asli-nya NULL: ia memang mulai di tanggal yang
+   tertulis, tidak ada "asli" yang berbeda - jadi dijatuhkan ke start_date dan
+   kolomnya tetap terisi, bukan tanda hubung sebaris-baris.
+
+   DITAMPILKAN SBG BULAN, bukan tanggal penuh ("awal nya itu bulan kapan").
+   Kolom Start & End yang berbentuk tanggal tetap ada di sebelahnya. */
+function ppd_bulan_mulai($asli, $start)
+{
+    $pakai = (!empty($asli) && $asli != '0000-00-00') ? $asli : $start;
+    if (empty($pakai) || $pakai == '0000-00-00') { return '-'; }
+    return date('M Y', strtotime($pakai));
+}
+
 function ppd_jadwal($conn, $dari, $sampai, $f = array())
 {
     $out = array();
@@ -1382,6 +1418,7 @@ function ppd_jadwal($conn, $dari, $sampai, $f = array())
     $sql = "SELECT h.no_reg, h.reg_date, h.no_bankout, h.bankout_date, h.reff_doc,
                    h.profit_center, h.no_coa, h.curr, h.amount, h.amount_idr, h.start_date, h.end_date,
                    h.days, h.keterangan,
+                   " . (ppd_ada_start_asli($conn) ? 'h.start_asli' : 'NULL') . " start_asli,
                    d.urut, d.coa_exp, d.no_cc, d.alloc_mode, d.input_val,
                    d.amount_idr alloc_idr, d.keterangan alloc_ket,
                    ce.nama_coa coa_exp_nama, cp.nama_coa coa_prepaid_nama,
@@ -1407,6 +1444,7 @@ function ppd_jadwal($conn, $dari, $sampai, $f = array())
         $r['periode']   = round($akhir - $awal, 2);     // yang jatuh di rentang
         $r['ending']    = round($alokasi - $akhir, 2);  // sisa sesudah rentang
         $r['per_hari']  = ((int)$r['days'] > 0) ? round($alokasi / (int)$r['days'], 2) : 0.0;
+        $r['mulai_asli'] = ppd_bulan_mulai($r['start_asli'], $r['start_date']);
 
         $out[] = $r;
     }

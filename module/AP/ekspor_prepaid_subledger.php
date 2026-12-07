@@ -27,9 +27,8 @@
 
    Peta kolom:
      A Bank Out No | B Bank Out Date | C Prepaid COA | D Profit Center
-     E Original Start   <- ditambah 7 Des 2026, SELURUH huruf sesudahnya bergeser
-     F-H Beginning | I-K Addition | L-N Amortization
-     O-S Adjustment | T-V Ending
+     E-G Beginning | H-J Addition | K-M Amortization
+     N-R Adjustment | S-U Ending
    ============================================================================ */
 session_start();
 if (!isset($_SESSION['username']) || trim((string) $_SESSION['username']) === '') {
@@ -84,23 +83,22 @@ $R0 = 6;   // data mulai di sini
 
 $barisGrup = array(
     'A' => 'Bank Out No', 'B' => 'Bank Out Date', 'C' => 'Prepaid COA', 'D' => 'Profit Center',
-    'E' => 'Original Start',
-    'F' => 'Beginning Balance', 'I' => 'Addition', 'L' => 'Amortization',
-    'O' => 'Adjustment', 'T' => 'Ending Balance',
+    'E' => 'Beginning Balance', 'H' => 'Addition', 'K' => 'Amortization',
+    'N' => 'Adjustment', 'S' => 'Ending Balance',
 );
 foreach ($barisGrup as $c => $t) { $sh->setCellValue($c . $H, $t); }
 
 $barisSub = array(
-    'F' => 'Currency', 'G' => 'Amount OCY', 'H' => 'Eqv IDR',
-    'I' => 'Currency', 'J' => 'Amount OCY', 'K' => 'Eqv IDR',
-    'L' => 'Currency', 'M' => 'Amount OCY', 'N' => 'Eqv IDR',
-    'O' => 'Doc No', 'P' => 'Date', 'Q' => 'Currency', 'R' => 'Amount OCY', 'S' => 'Eqv IDR',
-    'T' => 'Currency', 'U' => 'Amount OCY', 'V' => 'Eqv IDR',
+    'E' => 'Currency', 'F' => 'Amount OCY', 'G' => 'Eqv IDR',
+    'H' => 'Currency', 'I' => 'Amount OCY', 'J' => 'Eqv IDR',
+    'K' => 'Currency', 'L' => 'Amount OCY', 'M' => 'Eqv IDR',
+    'N' => 'Doc No', 'O' => 'Date', 'P' => 'Currency', 'Q' => 'Amount OCY', 'R' => 'Eqv IDR',
+    'S' => 'Currency', 'T' => 'Amount OCY', 'U' => 'Eqv IDR',
 );
 foreach ($barisSub as $c => $t) { $sh->setCellValue($c . $H2, $t); }
 
-$sh->getStyle("A$H:V$H2")->getFont()->setBold(true);
-$sh->getStyle("A$H:V$H2")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT)
+$sh->getStyle("A$H:U$H2")->getFont()->setBold(true);
+$sh->getStyle("A$H:U$H2")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT)
    ->setVertical(Alignment::VERTICAL_TOP)->setWrapText(false);
 
 /* ---- Isi data ---- */
@@ -113,31 +111,28 @@ foreach ($baris as $b) {
     $sh->setCellValue('B' . $r, $tgl($b['bankout_date']));
     $sh->setCellValueExplicit('C' . $r, $b['no_coa'] . ($b['coa_nama'] !== '' ? ' - ' . $b['coa_nama'] : ''), $STR);
     $sh->setCellValue('D' . $r, $b['profit_center'] !== '' ? $b['profit_center'] : '-');
-    /* Ditulis EXPLICIT sbg teks: "Jun 2026" kalau dibiarkan bisa diubah Excel
-       jadi tanggal 1 Jun 2026 waktu berkasnya dibuka. */
-    $sh->setCellValueExplicit('E' . $r, (string) $b['mulai_asli'], $STR);
 
-    $sh->setCellValue('F' . $r, $b['curr']);
-    $sh->setCellValue('G' . $r, (float) $b['beg_ocy']);
-    $sh->setCellValue('H' . $r, (float) $b['beg_idr']);
+    $sh->setCellValue('E' . $r, $b['curr']);
+    $sh->setCellValue('F' . $r, (float) $b['beg_ocy']);
+    $sh->setCellValue('G' . $r, (float) $b['beg_idr']);
 
-    $sh->setCellValue('I' . $r, $b['curr']);
-    $sh->setCellValue('J' . $r, (float) $b['add_ocy']);
-    $sh->setCellValue('K' . $r, (float) $b['add_idr']);
+    $sh->setCellValue('H' . $r, $b['curr']);
+    $sh->setCellValue('I' . $r, (float) $b['add_ocy']);
+    $sh->setCellValue('J' . $r, (float) $b['add_idr']);
 
-    $sh->setCellValue('L' . $r, $b['curr']);
-    $sh->setCellValue('M' . $r, (float) $b['amo_ocy']);
-    $sh->setCellValue('N' . $r, (float) $b['amo_idr']);
+    $sh->setCellValue('K' . $r, $b['curr']);
+    $sh->setCellValue('L' . $r, (float) $b['amo_ocy']);
+    $sh->setCellValue('M' . $r, (float) $b['amo_idr']);
 
-    $sh->setCellValueExplicit('O' . $r, $b['adj_doc'] !== '' ? $b['adj_doc'] : '-', $STR);
-    $sh->setCellValue('P' . $r, $b['adj_date'] !== '' ? $tgl($b['adj_date']) : '-');
-    $sh->setCellValue('Q' . $r, $b['curr']);
-    $sh->setCellValue('R' . $r, (float) $b['adj_ocy']);
-    $sh->setCellValue('S' . $r, (float) $b['adj_idr']);
+    $sh->setCellValueExplicit('N' . $r, $b['adj_doc'] !== '' ? $b['adj_doc'] : '-', $STR);
+    $sh->setCellValue('O' . $r, $b['adj_date'] !== '' ? $tgl($b['adj_date']) : '-');
+    $sh->setCellValue('P' . $r, $b['curr']);
+    $sh->setCellValue('Q' . $r, (float) $b['adj_ocy']);
+    $sh->setCellValue('R' . $r, (float) $b['adj_idr']);
 
-    $sh->setCellValue('T' . $r, $b['curr']);
-    $sh->setCellValue('U' . $r, (float) $b['end_ocy']);
-    $sh->setCellValue('V' . $r, (float) $b['end_idr']);
+    $sh->setCellValue('S' . $r, $b['curr']);
+    $sh->setCellValue('T' . $r, (float) $b['end_ocy']);
+    $sh->setCellValue('U' . $r, (float) $b['end_idr']);
 
     $r++;
 }
@@ -149,21 +144,21 @@ $T = psl_total($baris);
 $BT = $r;
 $sh->setCellValue('A' . $BT, 'GRAND TOTAL');
 $sh->setCellValue('B' . $BT, count($baris) . ' row(s)');
-$peta = array('G' => 'beg_ocy', 'H' => 'beg_idr', 'J' => 'add_ocy', 'K' => 'add_idr',
-              'M' => 'amo_ocy', 'N' => 'amo_idr', 'R' => 'adj_ocy', 'S' => 'adj_idr',
-              'U' => 'end_ocy', 'V' => 'end_idr');
+$peta = array('F' => 'beg_ocy', 'G' => 'beg_idr', 'I' => 'add_ocy', 'J' => 'add_idr',
+              'L' => 'amo_ocy', 'M' => 'amo_idr', 'Q' => 'adj_ocy', 'R' => 'adj_idr',
+              'T' => 'end_ocy', 'U' => 'end_idr');
 foreach ($peta as $c => $k) { $sh->setCellValue($c . $BT, $T[$k]); }
-$sh->getStyle("A$BT:V$BT")->getFont()->setBold(true);
+$sh->getStyle("A$BT:U$BT")->getFont()->setBold(true);
 
 /* ---- Format angka & perataan ---- */
 $FMT = '#,##0.00_);(#,##0.00)';
 foreach (array_keys($peta) as $c) {
     $sh->getStyle($c . $R0 . ':' . $c . $BT)->getNumberFormat()->setFormatCode($FMT);
 }
-foreach (array('A', 'C', 'E', 'O') as $c) {
+foreach (array('A', 'C', 'N') as $c) {
     $sh->getStyle($c . $R0 . ':' . $c . $akhir)->getNumberFormat()->setFormatCode('@');
 }
-foreach (array('B', 'D', 'E', 'F', 'I', 'L', 'P', 'Q', 'T') as $c) {
+foreach (array('B', 'D', 'E', 'H', 'K', 'O', 'P', 'S') as $c) {
     $sh->getStyle($c . $R0 . ':' . $c . $akhir)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
 }
 
@@ -172,31 +167,29 @@ foreach (array('B', 'D', 'E', 'F', 'I', 'L', 'P', 'Q', 'T') as $c) {
    garis yang tidak diinginkan dihapus: garis tegak di dalam tiap grup kepala,
    dan garis datar di blok kolom tunggal - dua-duanya supaya judulnya terbaca
    menyatu walaupun selnya tidak di-merge. */
-$sh->getStyle("A$H:V$BT")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+$sh->getStyle("A$H:U$BT")->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
 
 $tanpaGarisTegak = array('borders' => array('vertical' => array('borderStyle' => Border::BORDER_NONE)));
-foreach (array(array('F','H'), array('I','K'), array('L','N'), array('O','S'), array('T','V')) as $g) {
+foreach (array(array('E','G'), array('H','J'), array('K','M'), array('N','R'), array('S','U')) as $g) {
     $sh->getStyle($g[0] . $H . ':' . $g[1] . $H)->applyFromArray($tanpaGarisTegak);
 }
-$sh->getStyle('A' . $H . ':E' . $H2)
+$sh->getStyle('A' . $H . ':D' . $H2)
    ->applyFromArray(array('borders' => array('horizontal' => array('borderStyle' => Border::BORDER_NONE))));
 
 /* Garis TEBAL di atas GRAND TOTAL dipasang PALING AKHIR. Kalau ditulis sebelum
    blok garis di atas, ia ikut tertimpa garis tipis - dan itulah yang terjadi
    di ekspor VAT In, di sana garisnya tidak pernah benar-benar tebal. */
-$sh->getStyle("A$BT:V$BT")->getBorders()->getTop()->setBorderStyle(Border::BORDER_MEDIUM);
+$sh->getStyle("A$BT:U$BT")->getBorders()->getTop()->setBorderStyle(Border::BORDER_MEDIUM);
 
 /* ---- Lebar kolom & kunci panel ---- */
-foreach (range('A', 'V') as $c) { $sh->getColumnDimension($c)->setWidth(15); }
+foreach (range('A', 'U') as $c) { $sh->getColumnDimension($c)->setWidth(15); }
 $sh->getColumnDimension('A')->setWidth(27);   // nomor Bank Out
 $sh->getColumnDimension('C')->setWidth(34);   // COA + namanya
-$sh->getColumnDimension('O')->setWidth(22);   // nomor jurnal adjustment
+$sh->getColumnDimension('N')->setWidth(22);   // nomor jurnal adjustment
 
-/* 5 kolom kiri + KEDUA baris kepala ikut terkunci, jadi waktu digulir ke kanan
-   identitas barisnya tetap terbaca. Di LAYAR yang beku tetap 4 (berhenti di
-   Profit Center, diminta pemakai) - di Excel kolom Original Start ikut, karena
-   di sana tidak ada biaya tata letak untuk itu. */
-$sh->freezePane('F' . $R0);
+/* 4 kolom kiri + KEDUA baris kepala ikut terkunci, jadi waktu digulir ke kanan
+   identitas barisnya tetap terbaca - sama dgn kolom beku di layarnya. */
+$sh->freezePane('E' . $R0);
 
 
 $sebut = $f_dari . '_' . $f_samp . ($f_coa !== '' ? '_' . str_replace('.', '', $f_coa) : '');

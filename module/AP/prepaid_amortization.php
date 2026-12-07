@@ -188,6 +188,7 @@ if ($dari_menu) {
               <th>Description</th>
               <th>Start</th>
               <th>End</th>
+              <th>Original Start</th>
               <th class="ppd-num">Allocated</th>
               <th class="ppd-num">Opening Scheduled Balance</th>
               <th class="ppd-num">Period Amortization</th>
@@ -200,7 +201,7 @@ if ($dari_menu) {
           <tbody></tbody>
           <tfoot>
             <tr>
-              <th colspan="6" style="text-align:right;">Total</th>
+              <th colspan="7" style="text-align:right;">Total</th>
               <th class="ppd-num" id="ppd-t-alokasi">0.00</th>
               <th class="ppd-num" id="ppd-t-opening">0.00</th>
               <th class="ppd-num" id="ppd-t-periode">0.00</th>
@@ -264,8 +265,11 @@ $(function () {
             { targets: 1, className: 'ppd-reff' },
             { targets: 2, className: 'ppd-cc' },
             { targets: 3, className: 'ppd-ket' },
-            { targets: [4, 5], className: 'ppd-nw' },
-            { targets: [6, 7, 8, 9], className: 'ppd-num' }
+            /* 4,5,6 = Start, End, Original Start - ketiganya tanggal/bulan,
+               jangan dipatahkan barisnya. Original Start diselipkan 7 Des 2026
+               dan indeks kolom uang IKUT BERGESER satu. */
+            { targets: [4, 5, 6], className: 'ppd-nw' },
+            { targets: [7, 8, 9, 10], className: 'ppd-num' }
         ]
     });
 

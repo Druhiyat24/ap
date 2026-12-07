@@ -77,17 +77,20 @@ $sh->getStyle('A1')->getFont()->setBold(true);
    ditampilkan tetap ikut di sini. */
 $judul = array('Registration No.', 'Reference (Bank Out)',
     'Cost Center Name', 'Cost Center', 'Description',
-    'Start', 'End', 'Allocated', 'Opening Scheduled Balance',
+    'Start', 'End', 'Original Start', 'Allocated', 'Opening Scheduled Balance',
     'Period Amortization', 'Ending Scheduled Balance',
     'PV Ref.', 'Profit Center', 'Prepaid COA', 'Prepaid COA Name',
     'Expense COA', 'Expense COA Name', 'Days', 'Amount / Day');
-$angka = array(7, 8, 9, 10, 17, 18);   // 0-based
+/* 0-based, dan SUDAH bergeser satu sejak Original Start diselipkan di indeks 7
+   (7 Des 2026). Kalau kolom disisipkan lagi, tiga hal ini harus ikut digeser
+   bersama: $angka, kunci $t, dan rentang huruf kolom uang di bawah. */
+$angka = array(8, 9, 10, 11, 18, 19);
 
 $c = 'A';
 foreach ($judul as $h) { $sh->setCellValue($c . '2', $h); $c++; }
 
 $r = 3;
-$t = array(7 => 0, 8 => 0, 9 => 0, 10 => 0);
+$t = array(8 => 0, 9 => 0, 10 => 0, 11 => 0);
 
 foreach ($baris as $b) {
     $ket = trim((string)$b['alloc_ket']);
@@ -96,7 +99,7 @@ foreach ($baris as $b) {
     $nilai = array(
         $b['no_reg'], $b['no_bankout'],
         (string)$b['cc_nama'], $b['no_cc'], $ket,
-        $b['start_date'], $b['end_date'],
+        $b['start_date'], $b['end_date'], $b['mulai_asli'],
         $b['alokasi'], $b['opening'], $b['periode'], $b['ending'],
         (string)$b['reff_doc'], (string)$b['profit_center'],
         $b['no_coa'], (string)$b['coa_prepaid_nama'],
@@ -127,16 +130,16 @@ $sh->getStyle('A' . $r . ':' . $kol . $r)->getBorders()->getTop()->setBorderStyl
 
 $sh->getStyle('A2:' . $kol . '2')->getFont()->setBold(true);
 $sh->getStyle('A2:' . $kol . '2')->getBorders()->getBottom()->setBorderStyle(Border::BORDER_THIN);
-/* Kolom uang H s/d K (Allocated, Opening, Period, Ending) + S (Amount/Day). */
-$sh->getStyle('H3:K' . $r)->getNumberFormat()->setFormatCode('#,##0.00_);(#,##0.00)');
-$sh->getStyle('S3:S' . $akhir)->getNumberFormat()->setFormatCode('#,##0.00_);(#,##0.00)');
+/* Kolom uang I s/d L (Allocated, Opening, Period, Ending) + T (Amount/Day). */
+$sh->getStyle('I3:L' . $r)->getNumberFormat()->setFormatCode('#,##0.00_);(#,##0.00)');
+$sh->getStyle('T3:T' . $akhir)->getNumberFormat()->setFormatCode('#,##0.00_);(#,##0.00)');
 
 foreach (range('A', $kol) as $x) { $sh->getColumnDimension($x)->setWidth(18); }
 $sh->getColumnDimension('B')->setWidth(28);   // nomor Bank Out panjang
 $sh->getColumnDimension('C')->setWidth(26);   // nama cost center
 $sh->getColumnDimension('E')->setWidth(40);   // description
-$sh->getColumnDimension('O')->setWidth(32);   // nama COA prepaid
-$sh->getColumnDimension('Q')->setWidth(32);   // nama COA beban
+$sh->getColumnDimension('P')->setWidth(32);   // nama COA prepaid
+$sh->getColumnDimension('R')->setWidth(32);   // nama COA beban
 $sh->freezePane('A3');
 
 $fname = 'prepaid_amortization_' . $f_dari . '_' . $f_sampai . '.xls';

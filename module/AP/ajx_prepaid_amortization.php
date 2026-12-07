@@ -68,6 +68,10 @@ foreach ($baris as $b) {
         htmlspecialchars($ket !== '' ? $ket : '-'),
         date('d-m-Y', strtotime($b['start_date'])),
         date('d-m-Y', strtotime($b['end_date'])),
+        /* Original Start - BULAN saja. Untuk saldo awal ia beda dgn kolom
+           Start di sebelahnya (Start = 1 Des 2026, tanggal jurnalnya mulai);
+           untuk registrasi biasa keduanya bulan yang sama. */
+        htmlspecialchars($b['mulai_asli']),
         number_format($b['alokasi'], 2),
         number_format($b['opening'], 2),
         /* Yang jatuh di dalam rentang - kolom inti halaman ini, jadi
