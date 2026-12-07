@@ -41,6 +41,33 @@ if (!defined('PPD_KATEGORI5')) { define('PPD_KATEGORI5', 'BIAYA DIBAYAR DIMUKA')
    maupun tbl_list_journal_cancel. */
 if (!defined('PPD_AWALAN')) { define('PPD_AWALAN', 'PAR'); }
 
+/* Awalan nomor JURNAL amortisasinya: PE/<profit center>/<mmyy>/<5 angka>.
+
+   DITARUH DI SINI, bukan di prepaid_amo_functions.php tempat ia dipakai paling
+   banyak, karena arah pemuatannya satu arah: amo_functions me-require berkas
+   ini, bukan sebaliknya. Halaman yang cuma memuat pustaka ini -
+   ajx_prepaid_registration.php lewat ppd_jurnal_ringkas() - akan melihat
+   tetapan yang belum ada kalau definisinya di sana. Di PHP 7.4 akibatnya
+   warning yang MERUSAK JSON jawabannya, dan di PHP 8 fatal
+   (lihat [[php8-kesiapan]]: tetapan yang tidak ada jadi Error). Ketahuan waktu
+   diuji lewat HTTP 4 Des 2026, bukan dari php -l. */
+if (!defined('PPD_AMO_AWALAN')) { define('PPD_AMO_AWALAN', 'PE'); }
+
+/* KATA PEMBUKA KETERANGAN JURNAL AMORTISASINYA.
+
+   Bentuk keterangannya: "<kata ini> <no_reg> <deskripsi>", mis.
+   "AMORTISASI PAR/NAG/1226/00001 SEWA GUDANG A". Kata pembukanya diminta
+   pemakai 4 Des 2026 ("keterangan depannya tambahkan kata amortisasi").
+
+   DITULIS SEBAGAI TETAPAN, bukan ditanam di tiap tempat, karena nomor
+   registrasi di belakangnya adalah KUNCI pemilik baris jurnal - dipakai
+   ppd_amo_syarat_milik() dan ppd_jurnal_ringkas() untuk menjawab "baris ini
+   milik registrasi mana". Jadi kata ini menggeser posisi kunci itu: kalau
+   diubah di satu tempat saja, jurnal yang sudah ada mendadak tidak dikenali
+   pemiliknya dan harinya akan diposting ULANG - bebannya masuk dua kali.
+   Satu tetapan, tiga pembaca, semuanya menurunkan panjangnya dari sini. */
+if (!defined('PPD_AMO_KET_AWAL')) { define('PPD_AMO_KET_AWAL', 'AMORTISASI'); }
+
 /* Bank Out sebelum tanggal ini TIDAK ditawarkan untuk didaftarkan.
 
    1 DESEMBER 2026 - diputuskan pemakai 3 Des 2026, menggantikan 1 Nov yang
@@ -72,6 +99,27 @@ if (!defined('PPD_CUT_OFF')) { define('PPD_CUT_OFF', '2026-12-01'); }
    tangan lewat memorial journal. Yang membedakan buatan sistem dan buatan
    tangan adalah NOMORNYA (PAR/... vs GM/NAG/...), bukan jenisnya. */
 if (!defined('PPD_TYPE_JURNAL')) { define('PPD_TYPE_JURNAL', 'PREPAID EXPENSE AMORTISASION'); }
+
+/* ---------------------------------------------------- HAK AKSES EDIT & CANCEL
+   DUA peran TERPISAH, diminta pemakai 4 Des 2026 ("button edit dan cancel
+   dibuatkan userrole"). Dipisah supaya bisa memberi hak mengubah tanpa hak
+   membatalkan - membatalkan membebaskan nomor Bank Out-nya dan memindahkan
+   jurnalnya ke tabel dokumen batal, jadi bobotnya tidak sama dgn mengubah.
+
+   Menu Prepaid-nya SENDIRI tetap menurole 157 'Acct - Prepaid Expense'. Yang
+   dibatasi dua peran ini cuma dua tombol di kolom Action:
+
+     'Acct - Prepaid Expense Edit'    boleh membuka & menyimpan layar Edit
+     'Acct - Prepaid Expense Cancel'  boleh membatalkan registrasi
+
+   Yang tidak pegang keduanya tetap bisa membuka menunya, melihat daftar &
+   rinciannya, dan membuat registrasi baru - Create tidak diminta dibatasi.
+
+   DICOCOKKAN LEWAT NAMA MENU, BUKAN id-nya: id lahir waktu migrasi dijalankan
+   dan tidak harus sama antara basis data lokal dan produksi. Pola yang sama
+   dipakai cfa_punya_peran() di cf_history_appr_lib.php. */
+if (!defined('PPD_HAK_EDIT'))   { define('PPD_HAK_EDIT',   'Acct - Prepaid Expense Edit'); }
+if (!defined('PPD_HAK_CANCEL')) { define('PPD_HAK_CANCEL', 'Acct - Prepaid Expense Cancel'); }
 
 /* closing_check() dipakai DUA tempat: pesan "Start of amortization is in a
    closed period" di prepaid_registration_simpan.php, dan aturan geser tanggal
@@ -122,6 +170,88 @@ function ppd_chip($status)
 function ppd_esc($conn, $v)
 {
     return mysqli_real_escape_string($conn, (string)$v);
+}
+
+/* Nama pemakai yang sedang masuk. Berkas ini SENGAJA tidak memanggil
+   session_start() sendiri - yang memanggilnya header.php (untuk halaman) atau
+   berkas endpoint-nya. Memanggil dua kali cuma memancing notice. */
+function ppd_user()
+{
+    if (isset($_SESSION['username']) && trim((string)$_SESSION['username']) !== '') {
+        return trim((string)$_SESSION['username']);
+    }
+    return isset($_SESSION['user']) ? trim((string)$_SESSION['user']) : '';
+}
+
+/* Apakah pemakai yang sedang masuk pegang satu peran.
+
+   menurole DI-JOIN, bukan cuma useraccess: kalau perannya dihapus dari daftar
+   peran, sisa baris useraccess-nya tidak boleh tetap memberi hak.
+
+   Jawabannya DIINGAT selama satu permintaan - kolom Action di daftar
+   memanggilnya dua kali per baris, dan satu query untuk seratus baris sudah
+   cukup. */
+function ppd_punya_hak($conn, $peran)
+{
+    static $ingat = array();
+
+    $user  = ppd_user();
+    $kunci = $user . '|' . $peran;
+    if (isset($ingat[$kunci])) { return $ingat[$kunci]; }
+
+    $hasil = false;
+    if ($user !== '' && $peran !== '') {
+        $u = ppd_esc($conn, $user);
+        $p = ppd_esc($conn, $peran);
+        $q = mysqli_query($conn, "SELECT 1
+                                    FROM useraccess a
+                                   INNER JOIN menurole m ON m.menu = a.menu
+                                   WHERE a.username = '$u' AND a.menu = '$p'
+                                   LIMIT 1");
+        $hasil = (bool)($q && mysqli_num_rows($q));
+    }
+
+    $ingat[$kunci] = $hasil;
+    return $hasil;
+}
+
+function ppd_boleh_edit($conn)   { return ppd_punya_hak($conn, PPD_HAK_EDIT); }
+function ppd_boleh_cancel($conn) { return ppd_punya_hak($conn, PPD_HAK_CANCEL); }
+
+/* Rentang amortisasi sebuah registrasi SUDAH TERSENTUH PERIODE TUTUP?
+
+   Diminta pemakai 4 Des 2026: "edit dibatasi saja tidak bisa start - end
+   amortisasi nya sudah closing ya". Jadi begitu tanggal MULAI atau tanggal
+   SELESAI-nya jatuh di periode yang sudah ditutup, kedua tanggal itu tidak
+   boleh digeser lagi.
+
+   Yang diperiksa TANGGALNYA, bukan ada-tidaknya baris jurnal di periode tutup.
+   Dua alasannya:
+     - jawabannya tidak berubah-ubah mengikuti sudah/belum scheduler jalan,
+       jadi apa yang terkunci di layar sama dengan yang ditolak server;
+     - menggeser Start atau End MENGUBAH nilai harian seluruh rentangnya -
+       termasuk hari yang sudah masuk buku yang ditutup - dan itu persis yang
+       tidak boleh terjadi.
+
+   Dipakai DUA tempat dgn aturan yang sama: form mematikan kedua kotak
+   tanggalnya, dan prepaid_registration_simpan.php menolak kalau nilainya
+   ternyata tetap berubah. Satu fungsi, jadi layar dan server tidak mungkin
+   bercerita lain.
+
+   Return array('beku' => bool, 'bulan' => array('Dec 2026', ...)). */
+function ppd_rentang_beku($conn, $start, $end)
+{
+    $out = array('beku' => false, 'bulan' => array());
+    foreach (array($start, $end) as $t) {
+        $t = (string)$t;
+        if ($t === '' || $t === '0000-00-00') { continue; }
+        $c = closing_check($conn, $t);
+        if (!empty($c['ok'])) { continue; }          // periodenya Open
+        $b = date('M Y', strtotime($t));
+        if (!in_array($b, $out['bulan'], true)) { $out['bulan'][] = $b; }
+        $out['beku'] = true;
+    }
+    return $out;
 }
 
 /* Penjaga: tabelnya sudah dibuat belum. Dipakai halaman supaya kalau
@@ -767,31 +897,61 @@ function ppd_jurnal_ringkas($conn, $no_regs)
 
     $aman = array();
     foreach ($no_regs as $n) { $aman[] = "'" . ppd_esc($conn, $n) . "'"; }
+    $in = implode(',', $aman);
 
-    /* Dikelompokkan lewat AWALAN nomornya, bukan lewat nomor persis.
+    /* DUA BENTUK NOMOR DIBACA SEKALIGUS, karena cara mengenali pemilik sebuah
+       baris sudah dua kali berubah dan jurnal lama tidak dibongkar:
 
-       Sejak 3 Des 2026 satu registrasi punya BANYAK dokumen jurnal - satu per
-       hari amortisasi, bernomor <no_reg>-0001, -0002, dst. Jadi yang dicari
-       semua dokumen yang awalannya nomor registrasi itu, lalu dijumlah jadi
-       satu ringkasan: berapa dokumen, berapa baris, dari tanggal berapa sampai
-       berapa.
+         PE/<pc>/<mmyy>/<urut>   (sejak 4 Des 2026) satu dokumen dipakai
+             BERSAMA beberapa registrasi, jadi pemiliknya dibaca dari
+             KETERANGANNYA, yang berbentuk "AMORTISASI <no_reg> <deskripsi>" -
+             nomor registrasi selalu kata KEDUA (ppd_amo_ket di
+             prepaid_amo_functions.php). Posisinya dihitung dari panjang
+             PPD_AMO_KET_AWAL, bukan ditulis mati, jadi kalau kata pembukanya
+             suatu saat diubah query ini ikut sendiri.
+         PAR/...-0001 atau PAR/... persis   (27 Nov & 3 Des 2026) pemiliknya
+             ada di nomor jurnalnya sendiri, akhiran harian dipotong dgn
+             SUBSTRING_INDEX(no_journal, '-', 1).
 
-       Saringan pertamanya <code>LIKE 'PAR/%'</code> dan itu bukan hiasan:
-       penunjuk itu memakai indeks no_journal, jadi penyaringan berikutnya
-       (yang memotong akhiran) cuma menyentuh baris prepaid - bukan seluruh
-       600 ribu lebih baris jurnal. */
-    $potong = "SUBSTRING_INDEX(no_journal, '-', 1)";
+       Kalau yang lama ikut dibaca, modal View sebuah registrasi lama tetap
+       menunjukkan jurnalnya; kalau tidak, kotaknya menulis "not generated yet"
+       padahal jurnalnya ada di buku besar.
+
+       SARINGAN AWALAN DULU (LIKE 'PE/%' / 'PAR/%') dan itu bukan hiasan:
+       penunjuk itu memakai indeks no_journal, jadi pemotongan keterangan &
+       nomor cuma menyentuh baris prepaid - bukan seluruh 600 ribu lebih baris
+       jurnal. */
+    /* Kata pembuka dibuang dulu, baru kata pertama sisanya diambil - itu nomor
+       registrasinya. +2 = lewati kata pembukanya DAN spasi sesudahnya
+       (SUBSTRING di MySQL mulai dari 1, bukan 0). */
+    $lewati   = strlen(PPD_AMO_KET_AWAL) + 2;
+    $dari_ket = "SUBSTRING_INDEX(SUBSTRING(keterangan, $lewati), ' ', 1)";
+    $dari_no  = "SUBSTRING_INDEX(no_journal, '-', 1)";
+    $ket_awal = ppd_esc($conn, PPD_AMO_KET_AWAL) . ' %';
+
     $q = mysqli_query($conn,
-        "SELECT $potong no_reg,
+        "SELECT reg no_reg,
                 MIN(tgl_journal) tgl, MAX(tgl_journal) tgl_akhir,
                 COUNT(DISTINCT no_journal) dok, COUNT(*) baris,
                 SUM(debit_idr) debit, SUM(credit_idr) credit,
                 MAX(type_journal) jenis
-           FROM tbl_list_journal
-          WHERE no_journal LIKE '" . PPD_AWALAN . "/%'
-            AND status <> 'Cancel'
-            AND $potong IN (" . implode(',', $aman) . ")
-          GROUP BY $potong");
+           FROM (
+                 SELECT $dari_ket reg, no_journal, tgl_journal,
+                        debit_idr, credit_idr, type_journal
+                   FROM tbl_list_journal
+                  WHERE no_journal LIKE '" . PPD_AMO_AWALAN . "/%'
+                    AND status <> 'Cancel'
+                    AND keterangan LIKE '$ket_awal'
+                    AND $dari_ket IN ($in)
+                 UNION ALL
+                 SELECT $dari_no reg, no_journal, tgl_journal,
+                        debit_idr, credit_idr, type_journal
+                   FROM tbl_list_journal
+                  WHERE no_journal LIKE '" . PPD_AWALAN . "/%'
+                    AND status <> 'Cancel'
+                    AND $dari_no IN ($in)
+                ) x
+          GROUP BY reg");
     while ($q && $r = mysqli_fetch_assoc($q)) { $out[$r['no_reg']] = $r; }
     return $out;
 }

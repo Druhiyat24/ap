@@ -14,53 +14,85 @@
    berawalan ppd_ karena isinya milik keluarga Prepaid.
 
    ----------------------------------------------------------------- BENTUKNYA
-   SATU DOKUMEN PER HARI, bernomor <nomor registrasi>-<urut 4 angka>:
+   SATU TANGGAL SATU NOMOR, dipisah per profit center:
 
-       PAR/NAG/1226/00001-0001    amortisasi hari pertama
-       PAR/NAG/1226/00001-0002    hari berikutnya
-       ...
+       PE/NAG/1226/00001
+       PE/NAK/1226/00001     (profit center lain, seri sendiri)
+       PE/NAG/1226/00002     (tanggal berikutnya)
 
-   Isinya satu hari saja:
+   Isinya amortisasi tanggal itu untuk SEMUA registrasi di profit center itu:
 
      Dr  <COA beban>    cost center barisnya   sebesar amortisasi hari itu
-     Cr  <COA prepaid>  cost center '-'        sejumlah hari itu (1 baris)
+     Cr  <COA prepaid>  cost center '-'        sejumlah hari itu, 1 baris
+                                               PER REGISTRASI
 
-   Bentuk ini diminta pemakai 3 Des 2026: "harus running number ya jadi tiap
-   hari kan ada 1 ... nomor jurnal misal PAR/NAG/1226/00001-001,
-   PAR/NAG/1226/00001-002 dst nah reff_doc nya nomor bank out nya".
-   Sebelumnya satu dokumen memuat sebulan sekaligus dan bernomor PAM/... -
-   itu DIBUANG, termasuk awalan PAM yang tidak terpakai lagi.
+   Lima registrasi yang jatuh di tanggal yang sama tetap SATU nomor dokumen.
+   Ditegaskan pemakai 4 Des 2026: "1 tanggal 1 nomor jurnal". Jadi yang jadi
+   kunci TANGGAL JURNALNYA, bukan hari bebannya - kalau ada hari yang digeser
+   dari periode tutup, hari-hari itu ikut masuk ke dokumen tanggal tujuannya,
+   dan hari bebannya masing-masing tetap tercatat per baris di reff_date.
 
-   NOMOR REGISTRASINYA ADA DI DALAM NOMOR JURNALNYA, dan itu yang membuat
-   reff_doc bisa dipakai untuk nomor Bank Out: hubungan jurnal -> registrasi
-   tidak perlu kolom lagi, cukup awalan nomornya. Jadi:
+   Diminta pemakai 4 Des 2026: "penomoran pun sehari 1 nomor jurnal, jadi nomor
+   regis tidak akan jadi patokan ... jadi walaupun nomor regis ada 5 jurnal per
+   hari tetep satu 1 nomor contoh penomoran nya PE/(NAG atau NAK)/1226/00001,
+   jadi dipisah saja per profit center nya reff doc tetep nomor bank".
 
-       no_journal = <no_reg>-<urut>   -> jurnal ini milik registrasi mana
-       reff_doc   = nomor Bank Out    -> dokumen sumber uangnya
-       reff_date  = hari amortisasinya
+   Bentuk sebelumnya (3 Des 2026) satu dokumen per hari PER REGISTRASI,
+   bernomor <no_reg>-0001 - DIBUANG. Yang sebelum itu lagi (27 Nov) satu
+   dokumen sebulan ber-awalan PAM/ - juga sudah dibuang. Dua-duanya masih
+   DIKENALI waktu membaca (lihat ppd_amo_syarat_milik) supaya jurnal yang sudah
+   ada tidak terjurnal dua kali, tapi tidak pernah dibuat lagi.
 
-   Akhiran "-0001" AMAN terhadap penomoran menu lain. Semua menu lain mencari
-   urutannya dgn RIGHT(no_journal,5) DAN dibatasi awalan nomornya sendiri
-   (BK/, PV/, PC/, FX-AP/, ...), jadi tidak satu pun bisa menjaring nomor
-   PAR/. Penomoran registrasi sendiri (ppd_nomor_baru) membaca kolom no_reg di
-   ap_prepaid_reg_h, bukan tabel jurnal - diperiksa 3 Des 2026.
+   ------------------------------------------------- SIAPA PEMILIK SATU BARIS
+   Nomor dokumen sekarang DIPAKAI BERSAMA beberapa registrasi, jadi ia tidak
+   bisa lagi menjawab "baris ini milik registrasi mana". Yang menjawab
+   KETERANGANNYA, yang bentuknya tetap:
 
-   URUTANNYA LANJUT DARI YANG SUDAH ADA, bukan dihitung dari tanggal:
-   urut berikutnya = MAX(akhiran yang sudah dipakai registrasi ini) + 1. Kalau
-   dihitung dari "hari ke berapa sejak start", mengubah tanggal start akan
-   membuat hari lain memakai nomor yang sama dgn dokumen lama yang tidak boleh
-   dibongkar (ada di periode tutup) - dua dokumen bernomor sama, isinya beda.
+       no_journal  = PE/<pc>/<mmyy>/<urut>        -> dokumen tanggal itu
+       keterangan  = AMORTISASI <no_reg> <ket>    -> milik registrasi mana
+       reff_doc    = nomor Bank Out               -> sumber uangnya, PER BARIS
+       reff_date   = hari amortisasinya
+
+   Contohnya: "AMORTISASI PAR/NAG/1226/00001 SEWA GUDANG A".
+
+   reff_doc disimpan per BARIS, bukan per dokumen - itu yang membuat "reff doc
+   tetap nomor bank" tetap bisa dipenuhi walau satu dokumen memuat beberapa
+   Bank Out sekaligus.
+
+   Keterangan sbg kunci memang tidak seindah kolom sendiri, tapi itu yang
+   diminta ("nomor regis akan mengisi deskripsi di concat dengan deskripsi yang
+   diisi") dan aman dipakai: nomor registrasi selalu berakhir 5 angka dgn lebar
+   tetap, jadi satu nomor tidak mungkin jadi awalan nomor lain.
+
+   YANG WAJIB DIJAGA: susunan "<kata pembuka> <spasi> <no_reg>" di awal
+   keterangan, tanpa apa pun di antaranya. Kata pembukanya satu tetapan,
+   PPD_AMO_KET_AWAL di prepaid_lib.php (sekarang "AMORTISASI", diminta pemakai
+   4 Des 2026), dan KETIGA tempat menurunkan dirinya dari tetapan itu: yang
+   MENULIS (ppd_amo_ket), yang MENCARI pemilik baris (ppd_amo_syarat_milik),
+   dan yang MERINGKAS untuk modal View (ppd_jurnal_ringkas). Kalau kata itu
+   diubah cuma di salah satunya, jurnal yang sudah ada mendadak tidak dikenali
+   pemiliknya dan harinya diposting ULANG - bebannya masuk dua kali.
+
+   PENOMORANNYA SERI PER (PROFIT CENTER x BULAN), lanjut dari MAX(RIGHT(
+   no_journal,5)) + 1, dan tbl_list_journal_cancel ikut dibaca supaya nomor
+   dokumen yang pernah dibatalkan tidak dipakai ulang. Bulannya diambil dari
+   TANGGAL JURNALNYA, bukan hari amortisasinya - keduanya bisa beda kalau
+   harinya digeser karena periode tutup, dan nomor dokumen harus satu bulan dgn
+   tanggal dokumennya seperti seluruh menu lain.
+
+   Awalan PE/ diperiksa baca-saja ke PRODUKSI 4 Des 2026 dan BEBAS: 0 baris di
+   tbl_list_journal, tbl_list_journal_cancel dan tbl_memorial_journal, dan tidak
+   ada awalan 'PE' di seluruh daftar awalan nomor jurnal produksi.
 
    ------------------------------------------------------- KUNCI IDEMPOTENSINYA
-   no_journal LIKE '<no_reg>-%'  -> jurnal milik registrasi ini
-   reff_date  = HARI AMORTISASINYA -> hari apa yang dibayar dokumen ini
+   ppd_amo_syarat_milik()  -> baris milik registrasi ini (3 pola, lihat atas)
+   reff_date               -> hari apa yang dibayar baris ini
 
    reff_date dipakai, BUKAN tgl_journal, karena tgl_journal bisa bergeser
    (lihat periode tutup di bawah) - kalau yang dipakai tgl_journal, hari yang
    digeser akan dianggap belum terjurnal dan diposting ulang tiap malam.
-   Saringan awalnya (no_journal LIKE 'PAR/%') memakai indeks no_journal, jadi
-   tidak pernah menyapu seluruh tabel jurnal.
-
+   Saringan awalnya (no_journal LIKE 'PE/%') memakai indeks no_journal, jadi
+   LIKE pada keterangan tidak pernah menyapu seluruh tabel jurnal.
    --------------------------------------------------- NILAINYA MENYEMBUHKAN DIRI
    Nilai hari D = kumulatif(D) - SEMUA yang sudah terjurnal untuk hari <= D.
 
@@ -104,9 +136,22 @@
 
 require_once __DIR__ . '/prepaid_lib.php';
 
-/* Pemisah antara nomor registrasi dan urut hariannya. Nomor registrasi
-   (PAR/NAG/1226/00001) tidak pernah memuat tanda ini, jadi awalan sebuah
-   nomor jurnal selalu bisa dipotong kembali dgn aman. */
+/* AWALAN NOMOR JURNALNYA - seri sendiri, lepas dari nomor registrasi.
+   Bentuknya PE/<profit center>/<mmyy>/<5 angka>, mis. PE/NAG/1226/00001.
+
+   PPD_AMO_AWALAN sendiri didefinisikan di prepaid_lib.php, bukan di sini -
+   ppd_jurnal_ringkas() di sana juga memakainya, dan berkas ini yang me-require
+   pustaka itu, tidak sebaliknya. Alasan lengkapnya ada di komentarnya.
+
+   Diperiksa baca-saja ke PRODUKSI 4 Des 2026 dan BEBAS: 0 baris ber-awalan
+   'PE/' di tbl_list_journal, tbl_list_journal_cancel maupun
+   tbl_memorial_journal (kolomnya no_mj), dan tidak ada awalan 'PE' di seluruh
+   daftar awalan nomor jurnal produksi (yang ada GM, GACC, GK, BK, SI, KKK,
+   WIP, GEN, MEMO, PV-AP, KKM, BM, GG, GB, dan beberapa yang berupa angka). */
+
+/* Pemisah nomor registrasi dan urut harian pada bentuk LAMA (PAR/.../00001-0001).
+   Bentuk itu tidak dibuat lagi sejak 4 Des 2026, tapi tetap dikenali supaya
+   jurnal yang sudah ada tidak terjurnal dua kali - lihat ppd_amo_syarat_milik(). */
 if (!defined('PPD_AMO_PISAH')) { define('PPD_AMO_PISAH', '-'); }
 
 /* Status barisnya 'Post', bukan 'Approved' - jurnal ini terbit sendiri tanpa
@@ -156,34 +201,128 @@ function ppd_amo_pola($conn, $no_reg)
     return ppd_esc($conn, $no_reg . PPD_AMO_PISAH) . '%';
 }
 
-/* Urut terakhir yang sudah dipakai registrasi ini. 0 kalau belum ada.
+/* ------------------------------------------------- PENOMORAN (sejak 4 Des 2026)
 
-   Dibaca dari yang SUDAH TERSIMPAN, bukan dihitung dari tanggal - lihat
-   alasannya di kepala berkas ("URUTANNYA LANJUT DARI YANG SUDAH ADA"). */
-function ppd_amo_urut_akhir($conn, $no_reg)
+   SATU TANGGAL SATU NOMOR, DIPISAH PER PROFIT CENTER:
+
+       PE/NAG/1226/00001
+       ^  ^   ^    ^
+       |  |   |    urut 5 angka, seri sendiri per (profit center x bulan)
+       |  |   bulan & tahun tanggal jurnalnya
+       |  profit center - NAG atau NAK, dipisah atas permintaan pemakai
+       awalan tetap
+
+   Nomor registrasi TIDAK ikut di sini. Satu dokumen memuat amortisasi SEMUA
+   registrasi yang jatuh di tanggal itu untuk profit center itu - lima
+   registrasi tetap satu nomor. Hubungan jurnal -> registrasi dibawa
+   KETERANGANNYA - "AMORTISASI <no_reg> <deskripsi>" (lihat ppd_amo_ket dan
+   ppd_amo_syarat_milik).
+
+   Bulan serinya diambil dari TANGGAL JURNALNYA (tgl_journal), bukan hari
+   amortisasinya (reff_date). Keduanya bisa beda kalau harinya digeser karena
+   periodenya tutup - dan nomor dokumen harus satu bulan dgn tanggal
+   dokumennya, mengikuti seluruh menu lain. Dokumennya pun dikelompokkan dgn
+   tanggal yang sama ini, jadi satu tanggal tidak mungkin punya dua nomor. */
+function ppd_amo_awalan_seri($pc, $tgl_journal)
 {
-    $like = ppd_amo_pola($conn, $no_reg);
+    return PPD_AMO_AWALAN . '/' . $pc . '/' . date('my', strtotime($tgl_journal)) . '/';
+}
+
+/* Urut terakhir yang sudah dipakai sebuah seri. 0 kalau belum ada.
+
+   tbl_list_journal_cancel IKUT DIBACA: nomor dokumen yang pernah dibatalkan
+   tidak boleh dipakai ulang, kalau tidak ada dua dokumen bernomor sama dgn isi
+   berbeda - satu di tabel hidup, satu di tabel batal.
+
+   RIGHT(no_journal,5) dipakai, pola yang sama dgn seluruh menu lain, dan
+   dibatasi awalan serinya sendiri jadi tidak mungkin menjaring nomor menu
+   lain. */
+function ppd_amo_urut_seri($conn, $awalan)
+{
+    $like = ppd_esc($conn, $awalan) . '%';
     $q = mysqli_query($conn,
-        "SELECT MAX(CAST(SUBSTRING_INDEX(no_journal, '" . PPD_AMO_PISAH . "', -1) AS UNSIGNED)) n
-           FROM tbl_list_journal
-          WHERE no_journal LIKE '$like'");
+        "SELECT MAX(CAST(RIGHT(no_journal, 5) AS UNSIGNED)) n FROM (
+             SELECT no_journal FROM tbl_list_journal        WHERE no_journal LIKE '$like'
+             UNION ALL
+             SELECT no_journal FROM tbl_list_journal_cancel  WHERE no_journal LIKE '$like'
+         ) x");
     $r = $q ? mysqli_fetch_assoc($q) : null;
     return ($r && $r['n']) ? (int)$r['n'] : 0;
 }
 
-/* Nomor dokumen hari itu: <no_reg>-<urut>.
+/* Nomor dokumen amortisasi untuk satu tanggal di satu profit center.
 
-   EMPAT angka, diminta pemakai 3 Des 2026 ("0001 saja jangan 001 biar bisa
-   cover sampai 10 tahun"). Memang pas: penyimpanan registrasi menolak periode
-   lebih dari 3.660 hari (10 tahun), jadi 9999 tidak akan pernah terlampaui dan
-   lebar nomornya tidak pernah berubah di tengah jalan - kalau lebarnya
-   berubah, urutan menurut abjad tidak lagi sama dgn urutan tanggal.
+   NOMOR YANG SUDAH ADA DI TANGGAL ITU DIPAKAI LAGI, bukan dibuatkan yang baru.
+   Ini yang membuat "1 tanggal 1 nomor jurnal" tetap benar seiring waktu, bukan
+   cuma pada posting pertama:
 
-   str_pad cuma menambahi, tidak memotong, jadi seandainya batas 3.660 hari itu
-   suatu saat dilonggarkan, nomornya tetap lanjut (-10000) tanpa bentrok. */
-function ppd_amo_nomor($no_reg, $urut)
+     hari ke-1   registrasi A & B terjurnal   -> PE/NAG/1226/00003
+     lalu B diubah                            -> baris B dibuang dari dokumen itu
+     scheduler jalan lagi                     -> baris B yang baru MASUK KEMBALI
+                                                 ke PE/NAG/1226/00003
+
+   Tanpa pemakaian ulang ini, putaran terakhir akan menerbitkan
+   PE/NAG/1226/00004 di tanggal yang SAMA - dan tanggal itu punya dua nomor.
+   Mengubah satu registrasi bukan kejadian langka, jadi cacatnya pasti muncul.
+
+   Dicari MIN(no_journal) supaya jawabannya tidak berubah-ubah kalau karena
+   sebab apa pun sebuah tanggal sempat punya dua nomor.
+
+   tbl_list_journal_cancel SENGAJA TIDAK dilihat di sini: kalau seluruh baris
+   sebuah tanggal pernah dibatalkan, dokumennya sudah pindah ke tabel batal -
+   memakai nomornya lagi berarti ada dua dokumen bernomor sama dgn isi berbeda,
+   satu di tabel hidup dan satu di tabel batal. Untuk keadaan itu dibuat nomor
+   baru, dan ppd_amo_urut_seri() memang membaca kedua tabel supaya nomornya
+   tidak menabrak yang sudah dibatalkan.
+
+   $pakai menyimpan urut terakhir PER SERI selama satu panggilan, karena satu
+   kali jalan bisa membuat banyak dokumen di seri yang sama (scheduler yang
+   tidak jalan beberapa hari memposting hari-hari yang terlewat sekaligus).
+   Tanpa itu, kedua dokumen membaca MAX yang sama dari tabel dan mendapat nomor
+   yang sama - baris dokumennya tercampur dan tidak ada yang bersuara, karena
+   no_journal memang tidak unik di tabel jurnal. */
+function ppd_amo_nomor_hari($conn, $pc, $tgl_journal, &$pakai)
 {
-    return $no_reg . PPD_AMO_PISAH . str_pad($urut, 4, '0', STR_PAD_LEFT);
+    $awalan = ppd_amo_awalan_seri($pc, $tgl_journal);
+
+    /* Sudah ada dokumen amortisasi di tanggal & profit center ini? Pakai itu.
+       Disaring lewat AWALAN nomornya (bukan kolom profit_center) supaya indeks
+       no_journal terpakai; awalan itu sendiri sudah memuat profit center-nya. */
+    $like = ppd_esc($conn, PPD_AMO_AWALAN . '/' . $pc . '/') . '%';
+    $t    = ppd_esc($conn, $tgl_journal);
+    $q = mysqli_query($conn,
+        "SELECT MIN(no_journal) n FROM tbl_list_journal
+          WHERE no_journal LIKE '$like' AND tgl_journal = '$t'");
+    $r = $q ? mysqli_fetch_assoc($q) : null;
+    if ($r && $r['n'] !== null && $r['n'] !== '') { return $r['n']; }
+
+    if (!isset($pakai[$awalan])) { $pakai[$awalan] = ppd_amo_urut_seri($conn, $awalan); }
+    $pakai[$awalan]++;
+    return $awalan . str_pad($pakai[$awalan], 5, '0', STR_PAD_LEFT);
+}
+
+/* Keterangan baris jurnalnya: KATA PEMBUKA, nomor registrasi, lalu
+   keterangannya.
+
+       AMORTISASI PAR/NAG/1226/00001 SEWA GUDANG A
+
+   Diminta pemakai 4 Des 2026: "nomor regis akan mengisi deskripsi di concat
+   dengan deskripsi yang diisi", lalu "keterangan depannya tambahkan kata
+   amortisasi". Nomor registrasi dulu ada di NOMOR jurnalnya; sejak nomornya
+   jadi satu per tanggal, keterangan inilah satu-satunya tempat yang menyebut
+   registrasi mana - jadi bentuknya bukan soal rapi-rapian,
+   ppd_amo_syarat_milik() dan ppd_jurnal_ringkas() membacanya untuk menentukan
+   kepemilikan baris.
+
+   SUSUNANNYA MENGIKAT: kata pembuka (PPD_AMO_KET_AWAL) lalu SATU spasi lalu
+   nomor registrasi, tanpa apa pun di antaranya. Dua pembaca itu menghitung
+   posisi nomornya dari panjang kata pembukanya. */
+function ppd_amo_ket($no_reg, $ket, $sebut = '')
+{
+    $t = PPD_AMO_KET_AWAL . ' ' . $no_reg;
+    if ($ket !== '')   { $t .= ' ' . $ket; }
+    if ($sebut !== '') { $t .= ' ' . $sebut; }
+    return $t;
 }
 
 /* Tanggal posting sebuah hari: hari itu sendiri kalau periodenya masih Open,
@@ -309,7 +448,7 @@ function ppd_amo_hitung($conn, $sampai, $satu = '')
         $qj = mysqli_query($conn,
             "SELECT reff_date hari, no_coa, no_costcenter, SUM(debit_idr) amt
                FROM tbl_list_journal
-              WHERE no_journal LIKE '" . ppd_amo_pola($conn, $no_reg) . "'
+              WHERE " . ppd_amo_syarat_milik($conn, $no_reg) . "
                 AND debit_idr > 0 AND status <> 'Cancel'
                 AND reff_date IS NOT NULL AND reff_date <> '0000-00-00'
               GROUP BY reff_date, no_coa, no_costcenter");
@@ -396,8 +535,12 @@ function ppd_amo_hitung($conn, $sampai, $satu = '')
                 $nilai = round($kum - $terposting[$k], 2);
                 if ($nilai <= 0) { continue; }   // bisa 0 kalau alokasinya recehan
 
+                /* Nomor registrasinya TIDAK ditempelkan di sini. Sejak 4 Des
+                   2026 ppd_amo_ket() yang menaruhnya di DEPAN tiap keterangan;
+                   kalau di sini juga dipakai sbg pengganti, nomornya tertulis
+                   dua kali. Kosong boleh - yang tersimpan nanti nomor
+                   registrasinya saja. */
                 $ket = $a['ket'] !== '' ? $a['ket'] : $info['ket'];
-                if ($ket === '') { $ket = $no_reg; }
 
                 $legs[] = array('coa'     => $a['coa'],
                                 'nama'    => isset($nm_beban[$a['coa']]) ? $nm_beban[$a['coa']] : '',
@@ -444,8 +587,12 @@ function ppd_amo_hitung($conn, $sampai, $satu = '')
                 if ($sisa < 0) { $lebih += $sisa; continue; }
                 if ($sisa == 0) { continue; }
 
+                /* Nomor registrasinya TIDAK ditempelkan di sini. Sejak 4 Des
+                   2026 ppd_amo_ket() yang menaruhnya di DEPAN tiap keterangan;
+                   kalau di sini juga dipakai sbg pengganti, nomornya tertulis
+                   dua kali. Kosong boleh - yang tersimpan nanti nomor
+                   registrasinya saja. */
                 $ket = $a['ket'] !== '' ? $a['ket'] : $info['ket'];
-                if ($ket === '') { $ket = $no_reg; }
 
                 $legs[] = array('coa'     => $a['coa'],
                                 'nama'    => isset($nm_beban[$a['coa']]) ? $nm_beban[$a['coa']] : '',
@@ -511,134 +658,193 @@ function ppd_amo_post($conn, $hasil, $user)
     $ty  = ppd_esc($conn, PPD_TYPE_JURNAL);
     $st  = ppd_esc($conn, PPD_AMO_STATUS);
 
+    /* ========== 1. DIKELOMPOKKAN ULANG: SATU DOKUMEN PER TANGGAL x PC
+       ppd_amo_hitung() menghitung PER REGISTRASI - memang begitu seharusnya,
+       rumus penyembuh dirinya milik tiap registrasi. Yang berubah 4 Des 2026
+       cuma pembungkusnya: semua yang jatuh di tanggal & profit center yang
+       sama masuk SATU dokumen, berapa pun registrasi yang ada di dalamnya.
+
+       KUNCINYA TANGGAL JURNALNYA (tgl_post), BUKAN hari amortisasinya.
+       Pemakai menegaskannya 4 Des 2026: "1 tanggal 1 nomor jurnal". Bedanya
+       baru kelihatan kalau ada periode TUTUP: beberapa hari beban bisa digeser
+       ke satu tanggal Open yang sama, dan kalau yang dipakai kunci hari
+       bebannya, tanggal itu akan punya beberapa nomor dokumen sekaligus -
+       justru yang tidak diinginkan.
+
+       Hari bebannya TIDAK hilang: ia tetap tersimpan per BARIS di reff_date,
+       dan keterangannya menyebut hari aslinya kalau tergeser. Jadi satu
+       dokumen bisa memuat baris ber-reff_date berbeda-beda - itu wajar, dan
+       memang satu-satunya cara "1 tanggal 1 nomor" bisa dipenuhi tanpa
+       kehilangan beban hari mana pun. */
+    $grup = array();
+    foreach ($hasil['reg'] as $no_reg => $info) {
+        foreach ($info['hari'] as $hr) {
+            $k = $hr['tgl_post'] . '|' . $info['pc'];
+            if (!isset($grup[$k])) {
+                $grup[$k] = array('pc'       => $info['pc'],
+                                  'tgl_post' => $hr['tgl_post'],
+                                  'blok'     => array());
+            }
+            $grup[$k]['blok'][] = array('no_reg' => $no_reg, 'info' => $info, 'hr' => $hr);
+        }
+    }
+    /* Kuncinya "YYYY-MM-DD|PC", jadi ksort() = urut tanggal lalu profit center.
+       Nomor dokumen diberikan mengikuti urutan ini, jadi nomor yang lebih besar
+       selalu hari yang lebih belakangan. */
+    ksort($grup);
+
+    /* Ringkasan per registrasi - bentuknya DIPERTAHANKAN supaya pemanggilnya
+       (prepaid_amo_run.php dan sync_selisih_kurs_scheduler.php) tidak perlu
+       diubah. Disiapkan untuk SEMUA registrasi, termasuk yang tidak punya hari
+       baru, karena log menyebut yang "up to date" juga. */
+    $per_reg = array();
+    foreach ($hasil['reg'] as $no_reg => $info) {
+        $per_reg[$no_reg] = array('no_reg' => $no_reg, 'hari' => 0, 'baris' => 0,
+                                  'nilai' => 0.0, 'sudah' => $info['sudah'],
+                                  'doc' => array(), 'geser' => $info['geser']);
+    }
+
     mysqli_query($conn, 'START TRANSACTION');
 
+    $pakai     = array();   // urut terakhir per seri, selama panggilan ini saja
     $jml_baris = 0;
     $jml_nilai = 0.0;
 
-    foreach ($hasil['reg'] as $no_reg => $info) {
-        if (!count($info['hari'])) {
-            $ringkas[] = array('no_reg' => $no_reg, 'hari' => 0, 'baris' => 0,
-                               'nilai' => 0, 'sudah' => $info['sudah'], 'doc' => array());
-            continue;
-        }
+    foreach ($grup as $g) {
+        $pc    = ppd_esc($conn, $g['pc']);
+        $nomor = ppd_amo_nomor_hari($conn, $g['pc'], $g['tgl_post'], $pakai);
+        $doc   = ppd_esc($conn, $nomor);
+        $tj    = ppd_esc($conn, $g['tgl_post']);
 
-        $pc  = ppd_esc($conn, $info['pc']);
-        /* reff_doc = nomor BANK OUT-nya (diminta pemakai 3 Des 2026). Nomor
-           registrasinya tidak hilang - ia jadi awalan nomor jurnalnya. */
-        $bo  = ppd_esc($conn, $info['bankout'] !== '' ? $info['bankout'] : '-');
-        $urut = ppd_amo_urut_akhir($conn, $no_reg);
-        $dibuat = array();      // nomor dokumen yang dibuat panggilan ini
-        $r_hari = 0;
-        $r_baris = 0;
-        $r_nilai = 0.0;
+        /* Tiap baris: 0 coa, 1 nama coa, 2 cc, 3 nama cc, 4 debit, 5 credit,
+           6 keterangan, 7 reff_doc (nomor Bank Out), 8 nomor registrasi,
+           9 reff_date (hari beban yang dibayar baris itu).
 
-        foreach ($info['hari'] as $hr) {
-            /* SATU DOKUMEN PER HARI, nomornya lanjut dari urut terakhir yang
-               sudah dipakai registrasi ini. Harinya diproses urut tanggal
-               (ppd_amo_hitung menyusunnya begitu), jadi nomor yang lebih besar
-               selalu hari yang lebih belakangan. */
-            $urut++;
-            $nomor = ppd_amo_nomor($no_reg, $urut);
-            $dibuat[] = $nomor;
+           reff_doc DAN reff_date DISIMPAN PER BARIS, bukan per dokumen. Itu
+           yang membuat dua hal sekaligus bisa dipenuhi: "reff doc tetap nomor
+           bank" walau satu dokumen memuat beberapa Bank Out, dan "1 tanggal 1
+           nomor jurnal" walau dokumen itu membayar beberapa hari beban yang
+           tergeser dari periode tutup. */
+        $baris = array();
 
-            $doc = ppd_esc($conn, $nomor);
-            $tj  = ppd_esc($conn, $hr['tgl_post']);
-            $rd  = ppd_esc($conn, $hr['hari']);
+        foreach ($g['blok'] as $b) {
+            $no_reg = $b['no_reg'];
+            $info   = $b['info'];
+            $hr     = $b['hr'];
 
-            /* Keterangan mengikuti kebiasaan jurnal amortisasi lama:
-               "AMORTISASI <nama bebannya> <tanggal>", huruf besar. Kalau
-               tanggal postingnya tergeser karena periodenya tutup, hari
-               aslinya ikut ditulis - kalau tidak, tidak ada satu pun tempat
-               yang menjelaskan kenapa nilainya menumpuk di satu tanggal. */
-            $geser = ($hr['tgl_post'] !== $hr['hari']);
-            $sebut = ppd_amo_tgl_indo($hr['hari']) . ($geser ? ' (PERIODE TUTUP)' : '');
-            /* Baris penutup bukan amortisasi "hari itu" - ia sisa jadwal yang
-               tidak kebagian hari. Kalau keterangannya ditulis seperti hari
-               biasa, nilainya yang jauh lebih besar akan terbaca seperti salah
-               hitung. */
-            if (!empty($hr['penutup'])) {
-                $sebut = 'PENUTUP SISA JADWAL ' . ppd_amo_tgl_indo($hr['hari']);
+            /* Penanda yang hanya muncul kalau memang perlu dijelaskan:
+                 - harinya digeser karena periodenya tutup -> hari ASLINYA
+                   ditulis, kalau tidak tidak ada yang menjelaskan kenapa nilai
+                   beberapa hari menumpuk di satu tanggal;
+                 - baris penutup sisa jadwal -> nilainya jauh lebih besar dari
+                   hari biasa dan akan terbaca seperti salah hitung.
+               Di luar dua keadaan itu keterangannya bersih: nomor registrasi +
+               keterangan yang diisi pemakai, persis permintaan 4 Des 2026.
+               Tanggalnya tidak ditulis lagi - satu dokumen satu hari, dan
+               tanggalnya sudah ada di tgl_journal & reff_date. */
+            $sebut = ($hr['tgl_post'] !== $hr['hari'])
+                   ? '(' . ppd_amo_tgl_indo($hr['hari']) . ' PERIODE TUTUP)' : '';
+            if (!empty($hr['penutup'])) { $sebut = '(PENUTUP SISA JADWAL)'; }
+
+            $bo = ($info['bankout'] !== '') ? $info['bankout'] : '-';
+
+            $dr_blok = 0.0;
+            foreach ($hr['legs'] as $leg) {
+                $baris[] = array($leg['coa'], $leg['nama'], $leg['cc'], $leg['nama_cc'],
+                                 $leg['nilai'], 0,
+                                 ppd_amo_ket($no_reg, $leg['ket'], $sebut), $bo, $no_reg,
+                                 $hr['hari']);
+                $dr_blok += $leg['nilai'];
             }
-
-            $baris = array();
-            foreach ($hr['legs'] as $g) {
-                $baris[] = array($g['coa'], $g['nama'], $g['cc'], $g['nama_cc'],
-                                 $g['nilai'], 0,
-                                 'AMORTISASI ' . $g['ket'] . ' ' . $sebut);
-            }
-            /* SATU baris credit per hari, cost center '-' - bentuk yang sama
-               dgn jurnal amortisasi lama & dgn aturan pemakai 27 Nov 2026
-               ("coa 1.51.01 yang di credit 1 baris saja langsung sum"). */
-            $ketp = $info['ket'] !== '' ? $info['ket'] : $no_reg;
+            /* SATU baris credit per registrasi per hari, cost center '-' -
+               aturan pemakai 27 Nov 2026 ("coa 1.51.01 yang di credit 1 baris
+               saja langsung sum"). Satu per REGISTRASI, bukan satu per
+               dokumen: COA prepaid-nya bisa beda antar registrasi, dan
+               reff_doc-nya pasti beda. */
             $baris[] = array($info['coa'], $info['coa_nama'], '-', '-',
                              0, $hr['total'],
-                             'AMORTISASI ' . $ketp . ' ' . $sebut);
+                             ppd_amo_ket($no_reg, $info['ket'], $sebut), $bo, $no_reg,
+                             $hr['hari']);
 
-            /* Penjaga sebelum menulis: harinya harus seimbang. Diperiksa per
-               HARI, bukan per dokumen - supaya kalau nanti ada hari yang
-               tidak seimbang, yang ketahuan hari mana. */
-            $dr = 0.0; $cr = 0.0;
-            foreach ($baris as $b) { $dr += $b[4]; $cr += $b[5]; }
-            if (round($dr - $cr, 2) != 0) {
+            /* Penjaga PER BLOK (satu registrasi satu hari). Diperiksa di sini,
+               bukan cuma per dokumen: dokumen yang memuat lima registrasi bisa
+               seimbang secara keseluruhan sementara salah satu registrasinya
+               pincang, dan yang perlu diketahui registrasi MANA. */
+            if (round($dr_blok - $hr['total'], 2) != 0) {
                 mysqli_query($conn, 'ROLLBACK');
-                return array('ok' => false, 'reg' => $ringkas, 'baris' => 0, 'nilai' => 0,
+                return array('ok' => false, 'reg' => array(), 'baris' => 0, 'nilai' => 0,
                              'message' => $no_reg . ' ' . $hr['hari'] . ': jurnal tidak seimbang ('
-                                        . $dr . ' vs ' . $cr . ')');
+                                        . $dr_blok . ' vs ' . $hr['total'] . ')');
             }
 
-            foreach ($baris as $b) {
-                $c   = ppd_esc($conn, $b[0]);
-                $nc  = ppd_esc($conn, $b[1]);
-                $cc  = ppd_esc($conn, $b[2]);
-                $ncc = ppd_esc($conn, $b[3]);
-                $db  = (float)$b[4];
-                $kr  = (float)$b[5];
-                $kt  = ppd_esc($conn, mb_strtoupper(mb_substr($b[6], 0, 290)));
-
-                /* curr IDR & rate 1 WAJIB: laporan GL menghitung ulang
-                   ROUND(debit * rate), jadi menulis kurs dokumen asli di sini
-                   membuat nilainya terkali dua kali. */
-                $ok = mysqli_query($conn,
-                    "INSERT INTO tbl_list_journal
-                      (no_journal, tgl_journal, type_journal, no_coa, nama_coa,
-                       no_costcenter, nama_costcenter, reff_doc, reff_date,
-                       buyer, no_ws, curr, rate, debit, credit, debit_idr, credit_idr,
-                       status, keterangan, create_by, create_date,
-                       approve_by, approve_date, created_at, profit_center)
-                     VALUES
-                      ('$doc', '$tj', '$ty', '$c', '$nc',
-                       '$cc', '$ncc', '$bo', '$rd',
-                       '-', '-', 'IDR', 1, $db, $kr, $db, $kr,
-                       '$st', '$kt', '$u', '$now',
-                       '$u', '$now', '$now', '$pc')");
-                if (!$ok) {
-                    $pesan = mysqli_error($conn);
-                    mysqli_query($conn, 'ROLLBACK');
-                    return array('ok' => false, 'reg' => $ringkas, 'baris' => 0, 'nilai' => 0,
-                                 'message' => $no_reg . ' ' . $hr['hari'] . ': ' . $pesan);
-                }
-                $r_baris++;
+            $per_reg[$no_reg]['hari']++;
+            $per_reg[$no_reg]['nilai'] += $hr['total'];
+            if (!in_array($nomor, $per_reg[$no_reg]['doc'], true)) {
+                $per_reg[$no_reg]['doc'][] = $nomor;
             }
-            $r_hari++;
-            $r_nilai += $hr['total'];
         }
 
-        $jml_baris += $r_baris;
-        $jml_nilai += $r_nilai;
-        /* Nomornya bisa puluhan dalam sekali jalan - yang ditulis di log cukup
-           yang pertama dan yang terakhir, supaya satu barisnya tetap terbaca. */
-        $doc_sebut = array();
-        if (count($dibuat)) {
-            $doc_sebut[] = $dibuat[0];
-            if (count($dibuat) > 1) { $doc_sebut[] = '... ' . $dibuat[count($dibuat) - 1]; }
+        /* Penjaga PER DOKUMEN. Sudah pasti seimbang kalau tiap bloknya
+           seimbang, tapi ini yang dilihat orang di buku besar - jadi tetap
+           diperiksa sebelum satu baris pun ditulis. */
+        $dr = 0.0; $cr = 0.0;
+        foreach ($baris as $x) { $dr += $x[4]; $cr += $x[5]; }
+        if (round($dr - $cr, 2) != 0) {
+            mysqli_query($conn, 'ROLLBACK');
+            return array('ok' => false, 'reg' => array(), 'baris' => 0, 'nilai' => 0,
+                         'message' => $nomor . ': dokumen tidak seimbang (' . $dr . ' vs ' . $cr . ')');
         }
-        $ringkas[] = array('no_reg' => $no_reg, 'hari' => $r_hari, 'baris' => $r_baris,
-                           'nilai' => round($r_nilai, 2), 'sudah' => $info['sudah'],
-                           'doc' => $doc_sebut, 'geser' => $info['geser']);
+
+        foreach ($baris as $x) {
+            $c   = ppd_esc($conn, $x[0]);
+            $nc  = ppd_esc($conn, $x[1]);
+            $cc  = ppd_esc($conn, $x[2]);
+            $ncc = ppd_esc($conn, $x[3]);
+            $db  = (float)$x[4];
+            $kr  = (float)$x[5];
+            $kt  = ppd_esc($conn, mb_strtoupper(mb_substr($x[6], 0, 290)));
+            $bo  = ppd_esc($conn, $x[7]);
+            $rd  = ppd_esc($conn, $x[9]);   // hari beban baris ini, bukan tgl dokumen
+
+            /* curr IDR & rate 1 WAJIB: laporan GL menghitung ulang
+               ROUND(debit * rate), jadi menulis kurs dokumen asli di sini
+               membuat nilainya terkali dua kali. */
+            $ok = mysqli_query($conn,
+                "INSERT INTO tbl_list_journal
+                  (no_journal, tgl_journal, type_journal, no_coa, nama_coa,
+                   no_costcenter, nama_costcenter, reff_doc, reff_date,
+                   buyer, no_ws, curr, rate, debit, credit, debit_idr, credit_idr,
+                   status, keterangan, create_by, create_date,
+                   approve_by, approve_date, created_at, profit_center)
+                 VALUES
+                  ('$doc', '$tj', '$ty', '$c', '$nc',
+                   '$cc', '$ncc', '$bo', '$rd',
+                   '-', '-', 'IDR', 1, $db, $kr, $db, $kr,
+                   '$st', '$kt', '$u', '$now',
+                   '$u', '$now', '$now', '$pc')");
+            if (!$ok) {
+                $pesan = mysqli_error($conn);
+                mysqli_query($conn, 'ROLLBACK');
+                return array('ok' => false, 'reg' => array(), 'baris' => 0, 'nilai' => 0,
+                             'message' => $nomor . ' ' . $g['tgl_post'] . ': ' . $pesan);
+            }
+            $per_reg[$x[8]]['baris']++;
+            $jml_baris++;
+        }
+        $jml_nilai += $cr;
     }
 
     mysqli_query($conn, 'COMMIT');
+
+    /* Nomornya bisa puluhan dalam sekali jalan - yang ditulis di log cukup
+       yang pertama dan yang terakhir, supaya satu barisnya tetap terbaca. */
+    foreach ($per_reg as $no_reg => $r) {
+        $d = $r['doc'];
+        if (count($d) > 1) { $d = array($d[0], '... ' . $d[count($d) - 1]); }
+        $r['doc']   = $d;
+        $r['nilai'] = round($r['nilai'], 2);
+        $ringkas[]  = $r;
+    }
 
     return array('ok' => true, 'message' => '', 'reg' => $ringkas,
                  'baris' => $jml_baris, 'nilai' => round($jml_nilai, 2));
@@ -680,7 +886,7 @@ function ppd_amo_luar_rentang($conn, $no_reg, $start, $end)
     $q = mysqli_query($conn,
         "SELECT COUNT(DISTINCT reff_date) n, COALESCE(SUM(credit_idr), 0) nilai
            FROM tbl_list_journal
-          WHERE no_journal LIKE '" . ppd_amo_pola($conn, $no_reg) . "'
+          WHERE " . ppd_amo_syarat_milik($conn, $no_reg) . "
             AND status <> 'Cancel'
             AND reff_date IS NOT NULL AND reff_date <> '0000-00-00'
             AND (reff_date < '$s' OR reff_date > '$e')");
@@ -690,15 +896,38 @@ function ppd_amo_luar_rentang($conn, $no_reg, $start, $end)
 
 /* Potongan SQL "seluruh jurnal milik registrasi ini".
 
-   DUA POLA SEKALIGUS: nomor jurnal yang SAMA PERSIS dgn nomor registrasinya
-   (sisa aturan 27 Nov 2026, waktu registrasi masih membuat jurnal sendiri)
-   dan yang berawalan nomor itu lalu berakhiran urut harian. Kalau cuma pola
-   kedua yang diperiksa, jurnal lama yang kebetulan masih tertinggal lolos
-   dari penjaga closing - dan itu justru baris yang paling tua. */
+   TIGA POLA SEKALIGUS, dan ketiganya perlu:
+
+     1. keterangan berbentuk "AMORTISASI <no_reg> ...", DI DALAM dokumen
+        ber-awalan PE/ -> bentuk yang berlaku sejak 4 Des 2026. Nomor
+           dokumennya sudah dibagi bersama registrasi lain, jadi nomor jurnal
+           TIDAK bisa lagi dipakai menentukan kepemilikan - keterangannya yang
+           bisa. Kata pembukanya diturunkan dari PPD_AMO_KET_AWAL, bukan
+           ditulis mati, supaya ia tidak bisa berbeda dari yang dipakai
+           ppd_amo_ket() waktu menulis.
+     2. no_journal LIKE '<no_reg>-%'  -> bentuk 3 Des 2026 (satu dokumen per
+        hari per registrasi, PAR/NAG/1226/00001-0001).
+     3. no_journal = '<no_reg>'       -> bentuk 27 Nov 2026 (registrasi masih
+        membuat jurnalnya sendiri waktu Save).
+
+   Dua yang terakhir TIDAK dibuat lagi, tapi kalau tidak ikut diperiksa,
+   jurnal lama yang masih ada akan dianggap "belum terjurnal" dan harinya
+   diposting ULANG - bebannya masuk dua kali. Di produksi memang belum ada
+   satu pun (diperiksa 4 Des 2026: 0 baris PAR/), tapi di salinan lokal ada.
+
+   Pola 1 disaring awalan no_journal LEBIH DULU supaya indeks no_journal
+   terpakai; tanpa itu LIKE pada keterangan menyapu seluruh tabel jurnal.
+   Awalan keterangan aman dipakai sbg kunci karena nomor registrasi selalu
+   berakhir 5 angka dgn lebar tetap - satu nomor tidak mungkin jadi awalan
+   nomor lain. */
 function ppd_amo_syarat_milik($conn, $no_reg)
 {
-    return " (no_journal = '" . ppd_esc($conn, $no_reg) . "'"
-         . "  OR no_journal LIKE '" . ppd_amo_pola($conn, $no_reg) . "') ";
+    $n   = ppd_esc($conn, $no_reg);
+    $awl = ppd_esc($conn, PPD_AMO_KET_AWAL . ' ' . $no_reg);
+    return " ( (no_journal LIKE '" . ppd_esc($conn, PPD_AMO_AWALAN) . "/%'"
+         . "    AND keterangan LIKE '" . $awl . "%')"
+         . "   OR no_journal LIKE '" . ppd_amo_pola($conn, $no_reg) . "'"
+         . "   OR no_journal = '" . $n . "' ) ";
 }
 
 /* Potongan SQL "tanggal jurnalnya ada di periode yang masih Open".
@@ -750,7 +979,16 @@ function ppd_amo_periksa_beku($conn, $no_reg)
 
 function ppd_amo_hapus($conn, $no_reg, $ke_cancel = false)
 {
-    $syarat = " no_journal LIKE '" . ppd_amo_pola($conn, $no_reg) . "' ";
+    /* Penanda kepemilikan yang SAMA dipakai penjaga closing & pembaca "sudah
+       terjurnal" - kalau ketiganya tidak membaca baris yang sama persis, yang
+       ditolak dan yang dibuang bisa beda isi.
+
+       Sejak 4 Des 2026 satu dokumen bisa memuat registrasi lain, jadi yang
+       dibuang BARISNYA, bukan dokumennya. Dokumen yang tersisa tetap
+       seimbang: tiap registrasi menyumbang set baris yang sudah seimbang
+       sendiri (Dr beban-beban = Cr prepaid), jadi membuang satu set utuh
+       tidak membuat dokumennya pincang. */
+    $syarat = ppd_amo_syarat_milik($conn, $no_reg);
     $buka   = ppd_amo_syarat_buka($conn);
 
     $kosong = array('hapus' => 0, 'beku' => 0, 'bulan_beku' => array(), 'salah' => '');

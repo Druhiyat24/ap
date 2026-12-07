@@ -19,11 +19,20 @@
    yang memformat tanggal & angka.
    ============================================================================ */
 include "../../conn/conn.php";
+session_start();           /* dipakai ppd_boleh_edit()/ppd_boleh_cancel() */
 require __DIR__ . '/prepaid_lib.php';
 
 header('Content-Type: application/json');
 
 $siap = ppd_tabel_ada($conn1);
+
+/* Hak akses dibaca SEKALI, bukan per baris - lihat PPD_HAK_EDIT di
+   prepaid_lib.php. Tombolnya dibentuk di sini (bukan di JavaScript), jadi
+   yang tidak berhak tidak menerima tombolnya sama sekali, bukan cuma
+   disembunyikan dgn CSS. Penjaga sungguhannya tetap di
+   prepaid_registration_simpan.php - layar cuma kulitnya. */
+$boleh_edit   = ppd_boleh_edit($conn1);
+$boleh_cancel = ppd_boleh_cancel($conn1);
 
 /* ---- Saringan: sama persis dgn prepaid_registration.php ---- */
 $f_bank   = isset($_POST['bank']) ? trim($_POST['bank']) : '';
@@ -152,11 +161,18 @@ foreach ($baris as $r) {
           . '<a class="ftl-mini is-show ppd-lihat" data-no="' . $no_esc . '"'
           . ' href="prepaid_registration_form.php?no=' . $no_url . '&amp;lihat=1">'
           . '<i class="fa fa-eye" aria-hidden="true"></i> View</a>';
+    /* Registrasi yang sudah Cancel tidak punya dua tombol ini sama sekali -
+       aturan lama, berlaku untuk siapa pun. Di atasnya baru saringan hak
+       akses, masing-masing tombol dengan perannya sendiri. */
     if ($st !== 'Cancel') {
-        $aksi .= '<a class="ftl-mini is-edit" href="prepaid_registration_form.php?no=' . $no_url . '">'
-               . '<i class="fa fa-pencil" aria-hidden="true"></i> Edit</a>'
-               . '<a class="ftl-mini is-cancel ppd-batal" data-no="' . $no_esc . '">'
-               . '<i class="fa fa-ban" aria-hidden="true"></i> Cancel</a>';
+        if ($boleh_edit) {
+            $aksi .= '<a class="ftl-mini is-edit" href="prepaid_registration_form.php?no=' . $no_url . '">'
+                   . '<i class="fa fa-pencil" aria-hidden="true"></i> Edit</a>';
+        }
+        if ($boleh_cancel) {
+            $aksi .= '<a class="ftl-mini is-cancel ppd-batal" data-no="' . $no_esc . '">'
+                   . '<i class="fa fa-ban" aria-hidden="true"></i> Cancel</a>';
+        }
     }
     $aksi .= '</div>';
 

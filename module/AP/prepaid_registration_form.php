@@ -34,7 +34,36 @@ $lama = ($siap && $no !== '') ? ppd_satu($conn1, $no) : null;
 if ($no !== '' && !$lama) { $no = ''; }       // nomornya tidak ada - perlakukan sbg baru
 $ubah = ($lama !== null);
 if (!$ubah) { $lihat = false; }
+
+/* Yang tidak pegang 'Acct - Prepaid Expense Edit' DIALIHKAN ke mode lihat,
+   bukan ditolak dgn pesan galat: alamat ?no=... memang alamat yang sah untuk
+   melihat dokumennya, cuma isiannya yang tidak boleh dia sentuh. Di
+   layar tombol Edit-nya sudah tidak ada; ini penjaga kalau alamatnya
+   diketik/di-bookmark langsung. Penjaga penyimpanannya terpisah, di
+   prepaid_registration_simpan.php. Create tidak terpengaruh ($ubah false). */
+if ($ubah && !$lihat && !ppd_boleh_edit($conn1)) { $lihat = true; }
+
 $kunci = $lihat;
+
+/* RENTANG AMORTISASI YANG SUDAH MENYENTUH PERIODE TUTUP: kedua kotak
+   tanggalnya dimatikan (pemakai, 4 Des 2026: "edit dibatasi saja tidak bisa
+   start - end amortisasi nya sudah closing ya").
+
+   Aturannya ppd_rentang_beku() - fungsi yang SAMA dipakai
+   prepaid_registration_simpan.php untuk menolak. Satu fungsi, jadi tidak
+   mungkin kotaknya mati di layar tapi lolos di server, atau sebaliknya.
+
+   Kotaknya DIMATIKAN, bukan disembunyikan: tanggalnya tetap perlu dibaca
+   orang, dan Duration ikut dihitung darinya. Nilainya tetap terbaca
+   JavaScript - .val() pada isian disabled tetap jalan - jadi kirim() tetap
+   mengirim tanggal yang sama dan pemeriksaan di server lolos.
+
+   Hanya berlaku di mode Ubah. Create tidak mungkin punya rentang terkunci:
+   $lama belum ada. */
+$TGL_BEKU  = ($ubah && !$lihat)
+           ? ppd_rentang_beku($conn1, $lama['start_date'], $lama['end_date'])
+           : array('beku' => false, 'bulan' => array());
+$kunci_tgl = $kunci || !empty($TGL_BEKU['beku']);
 
 $HARI_INI  = date('Y-m-d');
 $EXP_COA   = $siap ? ppd_coa_beban($conn1) : array();
@@ -236,6 +265,12 @@ $pilih_awal = -1;   // pilihan mana yang aktif saat halaman dibuka (mode ubah)
                    menulis seluruh barisnya dalam mata uang aslinya, jadi
                    kalau yang muncul di sini IDR padahal dokumennya USD,
                    yang keliru Bank Out-nya. */
+                /* Keterangan jurnal Bank Out-nya SENGAJA TIDAK diambil di
+                   sini. Sempat ada (kolom "ket") untuk mengisi awal kotak
+                   Description, lalu dibuang pemakai 4 Des 2026: "keterangan
+                   jangan ambil lagi dari yang Bank out nya". Kalau suatu saat
+                   ada yang menambahkannya kembali, kotak Description akan
+                   terisi sendiri lagi - dan itu yang tidak diinginkan. */
                 $sql = "SELECT j.no_journal doc, j.tgl_journal tgl,
                                MAX(j.reff_doc) pv, MAX(j.profit_center) pc,
                                j.no_coa coa, j.curr, MAX(j.rate) rate,
@@ -329,14 +364,14 @@ $pilih_awal = -1;   // pilihan mana yang aktif saat halaman dibuka (mode ubah)
           <label class="form-label"><b>Start Amortization <span class="text-danger">*</span></b></label>
           <input type="text" class="form-control form-control-sm tanggal" id="ppd-start" required autocomplete="off"
                  placeholder="Start Date"
-                 value="<?php echo ($ubah && $lama['start_date']) ? date('d M Y', strtotime($lama['start_date'])) : ''; ?>" <?php echo $kunci ? 'disabled' : ''; ?>>
+                 value="<?php echo ($ubah && $lama['start_date']) ? date('d M Y', strtotime($lama['start_date'])) : ''; ?>" <?php echo $kunci_tgl ? 'disabled' : ''; ?>>
         </div>
 
         <div class="col-12 col-sm-6 col-md-2 mb-2">
           <label class="form-label"><b>End Amortization <span class="text-danger">*</span></b></label>
           <input type="text" class="form-control form-control-sm tanggal" id="ppd-end" required autocomplete="off"
                  placeholder="End Date"
-                 value="<?php echo ($ubah && $lama['end_date']) ? date('d M Y', strtotime($lama['end_date'])) : ''; ?>" <?php echo $kunci ? 'disabled' : ''; ?>>
+                 value="<?php echo ($ubah && $lama['end_date']) ? date('d M Y', strtotime($lama['end_date'])) : ''; ?>" <?php echo $kunci_tgl ? 'disabled' : ''; ?>>
         </div>
 
         <div class="col-12 col-sm-6 col-md-1 mb-2">
@@ -344,6 +379,54 @@ $pilih_awal = -1;   // pilihan mana yang aktif saat halaman dibuka (mode ubah)
           <input type="text" class="form-control form-control-sm ppd-auto" id="ppd-hari" readonly value="-">
         </div>
 
+      </div>
+
+      <?php if (!empty($TGL_BEKU['beku'])) { ?>
+      <!-- Alasan kedua kotak tanggal mati. Tanpa ini kotaknya cuma diam dan
+           pemakai mengira layarnya rusak - pelajaran yang sama sudah diambil
+           waktu tombol Save mati tanpa penjelasan (lihat ppd-pesan-tgl).
+           Baris sendiri, selebar penuh: tidak menyentuh lebar kolom kepala. -->
+      <div class="form-row">
+        <div class="col-12 mb-2">
+          <div class="ppd-wajib" style="display:block;">
+            Start and end of amortization are locked: this schedule already reaches into a closed
+            period (<b><?php echo htmlspecialchars(implode(', ', $TGL_BEKU['bulan'])); ?></b>).
+            Moving either date would change the daily amount of days that are already in the closed
+            books. The expense allocation and the description can still be changed.
+          </div>
+        </div>
+      </div>
+      <?php } ?>
+
+      <!-- ------------------------------------------- DESCRIPTION (KEPALA)
+           Diminta pemakai 4 Des 2026, untuk Create MAUPUN Edit.
+
+           DITARUH DI BARIS SENDIRI, bukan diselipkan ke antara dua belas
+           isian di atas: lebar kolom di baris itu sudah disetel pemakai
+           (campur col-md-* dan col-xl-*, lengkap dgn dua kotak kosong
+           sebagai jarak), dan menyisipkan satu isian akan menggeser
+           pembungkusan barisnya di tiap ukuran layar. Keterangan juga
+           memang butuh lebar, bukan seperempat baris.
+
+           KOSONG WAKTU DIBUKA, dan TIDAK terisi sendiri waktu Bank Out
+           dipilih. Rancangan pertama (pagi 4 Des) mengisinya dari keterangan
+           jurnal Bank Out-nya, lalu dibatalkan pemakai di hari yang sama:
+           "keterangan jangan ambil lagi dari yang Bank out nya". Jadi isi
+           kotak ini MURNI tulisan orang.
+
+           KOSONG BERARTI KOSONG - tidak ada lagi jatuh-kembali ke keterangan
+           Bank Out. Baris jurnalnya tetap punya penjelasan: keterangan jurnal
+           amortisasi selalu dibuka kata AMORTISASI lalu nomor registrasinya
+           (ppd_amo_ket), jadi tanpa deskripsi pun barisnya terbaca
+           "AMORTISASI PAR/NAG/1226/00007". -->
+      <div class="form-row">
+        <div class="col-12 mb-2">
+          <label class="form-label"><b>Description</b></label>
+          <input type="text" class="form-control form-control-sm" id="ppd-ket" maxlength="2000"
+                 placeholder="Optional - appears on the amortization journal lines"
+                 value="<?php echo htmlspecialchars($ubah ? (string)$lama['keterangan'] : ''); ?>"
+                 <?php echo $kunci ? 'disabled' : ''; ?>>
+        </div>
       </div>
 
       <!-- Rincian baris Bank Out. SEMBUNYI sampai dokumennya dipilih - supaya
@@ -502,6 +585,15 @@ $(function () {
         if (i === '' || !CALON[i]) { kosongkan(); return; }
         muat(CALON[i], null);
     });
+
+    /* Kotak Description SENGAJA TIDAK DIISI SENDIRI dari Bank Out-nya, dan
+       tidak dikosongkan waktu pilihan Bank Out diganti. Pemakai membatalkan
+       pengisian otomatis itu 4 Des 2026 ("keterangan jangan ambil lagi dari
+       yang Bank out nya"), jadi isi kotak ini MURNI tulisan orang - satu-
+       satunya yang menyentuhnya di sini adalah nilai awal dari registrasi
+       yang sedang diubah (ditulis di HTML-nya). Fungsi isiKet() dan penanda
+       ketAuto yang dulu menjaga "jangan timpa tulisan pemakai" ikut dibuang:
+       tidak ada lagi yang bisa menimpa. */
 
     /* Mengisi kepala + rincian dari sebuah calon. $rincian diisi hanya waktu
        halaman dibuka dalam mode ubah. */
@@ -1112,6 +1204,9 @@ $(function () {
             reg_tgl: ymd($('#ppd-reg-tgl').val()),
             start:   ymd($('#ppd-start').val()),
             end:     ymd($('#ppd-end').val()),
+            /* Kosong BUKAN berarti "hapus keterangannya" - server
+               mengembalikannya ke keterangan jurnal Bank Out-nya. */
+            ket:     $.trim($('#ppd-ket').val() || ''),
             rows:    JSON.stringify(rows)
         }, null, 'json').done(function (j) {
             if (j && j.ok) {

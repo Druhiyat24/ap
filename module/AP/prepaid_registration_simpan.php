@@ -80,6 +80,25 @@ $rows    = isset($_POST['rows']) ? json_decode($_POST['rows'], true) : array();
 if (!is_array($rows)) $rows = array();
 
 if (!in_array($aksi, array('simpan', 'cancel'), true)) { jawab(false, 'Unknown action.'); }
+
+/* ------------------------------------------------------------- HAK AKSES
+   DI SINI penjaganya, bukan cuma di layar. Tombol yang disembunyikan hanya
+   menyembunyikan tombol - berkas ini bisa dipanggil langsung.
+
+   Dua peran terpisah, lihat PPD_HAK_EDIT di prepaid_lib.php:
+     ubah   (aksi simpan + nomor registrasi sudah ada) -> perlu peran Edit
+     cancel                                            -> perlu peran Cancel
+
+   CREATE SENGAJA TIDAK DIJAGA di sini - yang diminta pemakai cuma dua tombol
+   Edit & Cancel; membuat registrasi baru tetap ikut menurole 157 yang
+   membuka menunya. */
+if ($aksi === 'cancel' && !ppd_boleh_cancel($conn1)) {
+    jawab(false, 'You do not have access to cancel a prepaid registration.', 'Not allowed');
+}
+if ($aksi === 'simpan' && $no_reg !== '' && !ppd_boleh_edit($conn1)) {
+    jawab(false, 'You do not have access to edit a prepaid registration.', 'Not allowed');
+}
+
 if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $reg_tgl)) { $reg_tgl = date('Y-m-d'); }
 
 /* ====================================================================== CANCEL
@@ -228,9 +247,51 @@ if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $start) || !preg_match('/^\d{4}-\d{2}-\
     jawab(false, 'Start and end of amortization are required.');
 }
 $hari = ppd_hari($start, $end);
+/* End < Start ditolak di sini. ppd_hari() mengembalikan 0 untuk rentang
+   terbalik (dan 1 kalau mulai = selesai, satu hari penuh), jadi "$hari < 1"
+   tepat menangkap end yang lebih awal dari start - tidak lebih, tidak kurang.
+   Layarnya memakai aturan yang sama: tombol Save mati dgn pesan yang sama
+   persis (lihat hitung() di prepaid_registration_form.php). Dipastikan ulang
+   atas permintaan pemakai 4 Des 2026 ("pastikan end tidak kurang dari start"). */
 if ($hari < 1)      { jawab(false, 'End of amortization must not be before the start.'); }
 if ($hari > 3660)   { jawab(false, 'Amortization period is longer than 10 years.'); }
 if (!count($rows))  { jawab(false, 'At least one expense allocation row is required.'); }
+
+/* ------------- RENTANG YANG SUDAH TERSENTUH PERIODE TUTUP TIDAK BOLEH DIGESER
+   Diminta pemakai 4 Des 2026: "edit dibatasi saja tidak bisa start - end
+   amortisasi nya sudah closing ya".
+
+   Yang DIBATASI cuma kedua tanggal itu. Alokasi dan keterangannya tetap boleh
+   diubah: nilai yang sudah masuk periode tutup tidak dibongkar, dan rumus
+   penyembuh diri di scheduler menambal selisihnya di hari-hari berikutnya
+   sampai totalnya pas lagi. Menggeser Start atau End lain ceritanya - ia
+   mengubah nilai HARIAN seluruh rentangnya, termasuk hari yang sudah terkunci
+   di buku, dan tidak ada hari sisa yang bisa menambal itu.
+
+   DIPERIKSA SEBELUM transaksi dibuka, jadi penolakan tidak meninggalkan apa
+   pun yang separuh tersimpan. Aturannya ppd_rentang_beku() - fungsi yang SAMA
+   dipakai form untuk mematikan kedua kotak tanggalnya, supaya yang terkunci di
+   layar sama persis dgn yang ditolak di sini. */
+if ($no_reg !== '') {
+    $n0 = ppd_esc($conn1, $no_reg);
+    $q0 = mysqli_query($conn1,
+        "SELECT start_date, end_date FROM ap_prepaid_reg_h WHERE no_reg = '$n0' LIMIT 1");
+    $r0 = $q0 ? mysqli_fetch_assoc($q0) : null;
+    if ($r0) {
+        $bk0 = ppd_rentang_beku($conn1, $r0['start_date'], $r0['end_date']);
+        if ($bk0['beku'] && ($start !== (string)$r0['start_date'] || $end !== (string)$r0['end_date'])) {
+            jawab(false,
+                'Start and end of amortization can no longer be changed. This schedule already '
+              . 'reaches into a closed period (<b>' . htmlspecialchars(implode(', ', $bk0['bulan']))
+              . '</b>), and moving either date would change the daily amount of days that are '
+              . 'already in the closed books.'
+              . '<br><br>Current schedule: <b>' . date('d M Y', strtotime($r0['start_date']))
+              . '</b> &ndash; <b>' . date('d M Y', strtotime($r0['end_date'])) . '</b>.'
+              . '<br>The expense allocation and the description can still be changed.',
+                'Period already closed');
+        }
+    }
+}
 
 /* Pemeriksaan tiap baris + penyeimbangan pembagiannya ada di pustaka
    (ppd_periksa_rincian) - supaya bisa diuji sendiri terhadap salinan basis
@@ -244,7 +305,27 @@ mysqli_query($conn1, 'START TRANSACTION');
 
 $now  = date('Y-m-d H:i:s');
 $u    = ppd_esc($conn1, $user);
-$ket  = ppd_esc($conn1, mb_substr((string)$src['ket'], 0, 2000));
+/* KETERANGAN KEPALA - HANYA dari kotak Description yang diisi pemakai.
+
+   TIDAK PERNAH diambil dari keterangan jurnal Bank Out-nya. Dua aturan
+   sebelumnya sudah dibatalkan pemakai 4 Des 2026:
+     - sampai pagi itu, keterangan DISALIN OTOMATIS dari jurnal Bank Out
+       (GROUP_CONCAT keterangan baris prepaid-nya);
+     - lalu sempat jadi "yang diketik dipakai, kalau dikosongkan kembali ke
+       keterangan Bank Out".
+   Dua-duanya dibuang: "keterangan jangan ambil lagi dari yang Bank out nya".
+   Akibatnya kelihatan di buku besar - keterangan jurnal amortisasi jadi
+   "AMORTISASI PAR/NAG/1126/00001" saja, bukan "... TES UANG SEWA" yang ikut
+   terbawa dari dokumen Bank Out uji.
+
+   Jadi KOSONG BERARTI KOSONG. Baris jurnalnya tidak jadi tanpa penjelasan:
+   ppd_amo_ket() tetap menuliskan kata AMORTISASI dan nomor registrasinya, dan
+   nomor registrasi itulah yang menghubungkan baris ke dokumen sumbernya
+   (reff_doc tetap nomor Bank Out di tiap baris).
+
+   Batas 2000 huruf sama dgn sebelumnya, dan kotaknya pun ber-maxlength 2000. */
+$ket_in = isset($_POST['ket']) ? trim((string)$_POST['ket']) : '';
+$ket  = ppd_esc($conn1, mb_substr($ket_in, 0, 2000));
 $tglb = $src['tgl'] ? "'" . ppd_esc($conn1, $src['tgl']) . "'" : 'NULL';
 $pvb  = "'" . ppd_esc($conn1, $src['pv']) . "'";
 $gagal = '';
@@ -388,42 +469,28 @@ if ($gagal !== '') {
 
 mysqli_query($conn1, 'COMMIT');
 
-/* ============================ JURNALNYA DIBANGUN SEKARANG, BUKAN NANTI MALAM
-   Diminta pemakai 3 Des 2026: "bisa ngga disini langsung saja update jurnal
-   nya ... biar user ngga perlu nunggu sampai malam". Jadi sesudah registrasi
-   tersimpan, jurnal amortisasi registrasi ITU langsung dibangun di sini dgn
-   mesin yang SAMA dipakai scheduler (ppd_amo_hitung + ppd_amo_post). Bukan
-   kode kedua yang mirip - kalau mesinnya dua, hasilnya cepat atau lambat
-   akan berbeda.
+/* ====================== JURNALNYA TIDAK DIBANGUN DI SINI LAGI (4 Des 2026)
+   Diminta pemakai: "ketika create atau ketika edit tidak langsung membentuk
+   jurnal tapi jurnal akan terbentuk saat schedule jalan".
 
-   DI LUAR TRANSAKSI DI ATAS, dan itu disengaja. Registrasi yang sudah
-   tersimpan tidak boleh ikut batal gara-gara penulisan jurnal gagal atau
-   kehabisan waktu; kalau sampai gagal, scheduler tengah malam tetap
-   mengejarnya dan hasil akhirnya sama. ppd_amo_post() punya transaksinya
-   sendiri, jadi jurnalnya sendiri tetap utuh-atau-tidak-sama-sekali.
+   Ini MEMBATALKAN aturan 3 Des 2026 ("bisa ngga disini langsung saja update
+   jurnal nya ... biar user ngga perlu nunggu sampai malam"), waktu Save
+   memanggil ppd_amo_hitung() + ppd_amo_post() untuk registrasi yang baru
+   disimpan, lengkap dgn penjaga waktu 400 hari.
 
-   BATASNYA KEMARIN (ppd_amo_sampai) - sama dgn scheduler. Registrasi yang
-   periode amortisasinya sudah lewat jadi langsung terjurnal penuh; yang
-   masih berjalan terjurnal s/d kemarin, sisanya menyusul tiap malam. */
-$amo_pos = null;
+   YANG TETAP DIKERJAKAN DI SINI: MEMBUANG jurnal lama waktu registrasinya
+   diubah (ppd_hapus_jurnal + ppd_amo_hapus di atas). Itu bukan membentuk
+   jurnal - itu melepas hari-hari yang angkanya sudah basi supaya scheduler
+   menghitungnya ulang. Kalau pembuangan ini ikut dihapus, registrasi yang
+   diubah akan punya dua lapis jurnal: angka lama yang tidak pernah dicabut
+   dan angka baru di atasnya.
+
+   Penjalannya: tugas terjadwal jam 00:00 (sync_selisih_kurs_scheduler.php),
+   atau prepaid_amo_run.php kalau mau dijalankan sekarang. Sejak 4 Des 2026
+   satu dokumen memuat SEMUA registrasi yang jatuh di hari & profit center yang
+   sama (PE/NAG/1226/00001), jadi membangun jurnal satu registrasi sendirian
+   saat Save memang sudah tidak masuk akal lagi - dokumennya milik bersama. */
 $amo_sampai = ppd_amo_sampai();
-if ($nr !== '') {
-    $amo_hitung = ppd_amo_hitung($conn1, $amo_sampai, $nr);
-
-    $amo_n_hari = 0;
-    foreach ($amo_hitung['reg'] as $x) { $amo_n_hari += count($x['hari']); }
-
-    /* PENJAGA WAKTU. Registrasi bertahun-tahun yang baru didaftarkan bisa
-       berarti ribuan dokumen sekali jalan - itu bukan pekerjaan sebuah
-       permintaan simpan, dan kalau PHP kehabisan waktu pemakai cuma melihat
-       layar menggantung. Yang sebanyak itu diserahkan ke scheduler, dan
-       dikatakan terus terang di pesannya. */
-    if ($amo_n_hari > 0 && $amo_n_hari <= 400) {
-        $amo_pos = ppd_amo_post($conn1, $amo_hitung, $user);
-    } elseif ($amo_n_hari > 400) {
-        $amo_pos = array('ok' => true, 'tunda' => $amo_n_hari, 'baris' => 0, 'reg' => array());
-    }
-}
 
 /* Pesannya sengaja pendek - diminta pemakai 30 Nov 2026. Yang tidak boleh
    hilang: pemberitahuan kalau Start Amortization-nya jatuh di periode yang
@@ -434,32 +501,13 @@ if ($nr !== '') {
 $pesan = '<b>' . htmlspecialchars($nr) . '</b> &middot; Rp ' . number_format($amt_idr)
        . ' &middot; ' . $hari . ' days &middot; ' . count($bersih) . ' row(s).';
 
-/* Hasil jurnalnya. Yang ditulis apa yang BENAR-BENAR terjadi, bukan janji
-   akan terjadi - itu inti permintaan pemakai 3 Des 2026. */
-if ($amo_pos !== null && !empty($amo_pos['tunda'])) {
-    $pesan .= '<br>' . $amo_pos['tunda'] . ' day(s) of amortization are queued for '
-            . 'tonight&#39;s scheduled run - too many to post right now.';
-} elseif ($amo_pos !== null && empty($amo_pos['ok'])) {
-    $pesan .= '<br>Amortization journal could not be posted now ('
-            . htmlspecialchars((string)$amo_pos['message'])
-            . '); tonight&#39;s scheduled run will pick it up.';
-} elseif ($amo_pos !== null) {
-    $h_amo = 0;
-    $d_amo = array();
-    foreach ($amo_pos['reg'] as $x) {
-        $h_amo += $x['hari'];
-        foreach ($x['doc'] as $dd) { $d_amo[] = $dd; }
-    }
-    $pesan .= '<br>Amortization journal posted: <b>' . $h_amo . ' day(s)</b>, '
-            . $amo_pos['baris'] . ' line(s) through '
-            . date('d M Y', strtotime($amo_sampai)) . '.';
-    if (count($d_amo)) { $pesan .= '<br><small>' . htmlspecialchars(implode(' ', $d_amo)) . '</small>'; }
-} else {
-    /* Sengaja netral: bisa karena jadwalnya baru mulai nanti, bisa juga karena
-       seluruh harinya terkunci di periode tutup. Dua-duanya bukan kegagalan,
-       dan sebabnya dijelaskan baris-baris di bawah. */
-    $pesan .= '<br>No amortization day to post right now.';
-}
+/* Soal jurnalnya: yang ditulis apa yang AKAN terjadi, dan hanya itu - Save
+   tidak lagi memposting apa pun (4 Des 2026). Tetap disebut supaya pemakai
+   tidak menunggu jurnal yang tidak akan muncul sampai scheduler jalan, dan
+   disebut SAMPAI TANGGAL BERAPA supaya "kenapa hari ini belum terjurnal"
+   terjawab sendiri (batasnya H-1, lihat ppd_amo_sampai). */
+$pesan .= '<br>Amortization journal will be created by the nightly scheduled run'
+        . ' (up to ' . date('d M Y', strtotime($amo_sampai)) . ').';
 
 /* Peringatan dari mesinnya sendiri (hari di luar rentang, penutup sisa
    jadwal, kelebihan yang perlu jurnal balik manual). Ditampilkan apa adanya
