@@ -649,6 +649,9 @@ $ttl_mj =0;
 $sisa_dn = 0;
 $sisa_dn_bfr = 0;
 $ost_dn = 0;
+/* Selisih kurs BPB valas, alokasi mulai 1 Nov 2026 - lihat or_fx_kurs.php */
+include_once 'or_fx_kurs.php';
+$OR_FX_USD = orFxAlokasi($conn2, $start_date, $end_date);
 while($row2 = mysqli_fetch_array($sql)){
     $saldo_awal = isset($row2['saldo_awal']) ? $row2['saldo_awal'] : 0;
     $tambah = isset($row2['tambah']) ? $row2['tambah'] : 0;
@@ -701,6 +704,20 @@ while($row2 = mysqli_fetch_array($sql)){
         $saldo_akhir = 0;
     }
 
+    /* Mulai alokasi 1 Nov 2026: BPB valas yg USD-nya sudah lunas,
+       sisa rupiahnya = selisih kurs -> Forex. Baris retur tidak ikut. */
+    $fx_jenis = '';
+    if (!in_array($row2['bpbno_int'], $OR_FX_ARR) && $tambah_retur == 0 && $ded_retur == 0) {
+        $fx_jenis = orFxJenis($OR_FX_USD, $row2['bpbno_int'], $cr, $nilai_asli, $start_date);
+    }
+    if ($fx_jenis == 'ini' && $ded_alk != 0) {
+        $ded_fgl = round($saldo_awal + $tambah - $ded_alk - $ded_gm, 2);
+        $saldo_akhir = 0;
+    } elseif ($fx_jenis == 'lalu') {
+        // selisih kursnya sudah masuk Forex di periode alokasinya
+        $saldo_akhir = round($saldo_akhir - $saldo_awal, 2);
+        $saldo_awal = 0;
+    }
 
     $ttl_beg +=$saldo_awal;
     $ttl_add +=$tambah;
@@ -726,6 +743,8 @@ while($row2 = mysqli_fetch_array($sql)){
     $addret_ocy = ($tambah_retur == 0) ? 0 : -$nilai_asli_ro;
     $dedret_ocy = ($ded_retur == 0) ? 0 : $nilai_asli;
     $alk_ocy    = orOcy($cr, $kurs, $ded_alk);
+    // USD alokasi yg sebenarnya (bukan rupiah dibagi kurs BPB)
+    if ($fx_jenis == 'ini' && $ded_alk != 0) { $alk_ocy = $OR_FX_USD[$row2['bpbno_int']]['usd_ini']; }
     $gm_ocy     = orOcy($cr, $kurs, $ded_gm);
     $end_ocy    = orOcy($cr, $kurs, $saldo_akhir);
 
