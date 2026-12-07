@@ -47,6 +47,16 @@ $f_samp  = ppd_tgl_in(isset($_POST['end_date'])   ? $_POST['end_date']   : '');
 if (!$f_dari)  { $f_dari = date('Y-m-01'); }
 if (!$f_samp)  { $f_samp = date('Y-m-t'); }
 
+/* Lantai 1 Des 2026 (PPD_CUT_OFF) diulang DI SERVER, tidak percaya layar:
+   kunci di datepicker gampang dilewati dgn mengirim POST/GET langsung. */
+$lantai = ppd_dari_efektif($f_dari);
+/* $f_samp hanya ikut didorong kalau IA SENDIRI di bawah CUT-OFF -
+   itu tandanya seluruh rentangnya sebelum cut-off. Rentang yang memang
+   TERBALIK (dua-duanya sudah di atas cut-off) sengaja dibiarkan salah
+   supaya tetap ditolak, bukan dibetulkan diam-diam. */
+if ($f_samp && $f_samp < PPD_CUT_OFF) { $f_samp = PPD_CUT_OFF; }
+$f_dari = $lantai;
+
 $baris = psl_baris($conn1, $f_dari, $f_samp, array('coa' => $f_coa));
 
 $data = array();

@@ -82,6 +82,26 @@ if ($dari_menu) {
     $f_sampai = date('Y-m-t');
 }
 
+/* LANTAI TANGGAL FILTER = PPD_CUT_OFF (1 Des 2026), diminta pemakai 7 Des
+   2026 ("kunci saja filter nya minimum isi 1 desember"). Sebelum tanggal itu
+   menu prepaid memang tidak punya data: registrasinya belum ada dan jurnal
+   lamanya sengaja tidak dibaca, jadi rentang yang lebih tua cuma menghasilkan
+   tabel kosong yang terbaca seperti laporan rusak.
+
+   DIKUNCI DI TIGA LAPIS, dan ketiganya perlu: datepicker-nya (tanggal lama
+   tidak bisa diklik), nilai bawaannya, dan DI SERVER lewat ppd_dari_efektif()
+   - yang terakhir yang sebenarnya mengikat, karena pembatasan yang cuma di
+   layar gampang dilewati dgn mengirim POST langsung. */
+if ($f_dari) {
+    $lantai = ppd_dari_efektif($f_dari);
+    /* $f_sampai hanya ikut didorong kalau IA SENDIRI di bawah CUT-OFF -
+       itu tandanya seluruh rentangnya sebelum cut-off. Rentang yang memang
+       TERBALIK (dua-duanya sudah di atas cut-off) sengaja dibiarkan salah
+       supaya tetap ditolak, bukan dibetulkan diam-diam. */
+    if ($f_sampai && $f_sampai < PPD_CUT_OFF) { $f_sampai = PPD_CUT_OFF; }
+    $f_dari = $lantai;
+}
+
 /* ISI TABELNYA TIDAK DIBACA DI SINI. Sejak 1 Des 2026 tabelnya DataTables
    ber-AJAX (ajx_prepaid_amortization.php): tombol Search cuma menarik ulang
    tabel, halamannya tidak dimuat ulang. Jadi berkas ini hanya menggambar
@@ -225,7 +245,11 @@ if ($dari_menu) {
 $(function () {
 
     /* Skin tanggal yang sama dgn seluruh aplikasi - lihat cash-projection.php. */
-    $('.tanggal').datepicker({ format: 'dd M yyyy', autoclose: true });
+    $('.tanggal').datepicker({
+        format: 'dd M yyyy', autoclose: true,
+        /* Lantainya dicetak dari PPD_CUT_OFF, tidak ditulis mati. */
+        startDate: '<?php echo date('d M Y', strtotime(PPD_CUT_OFF)); ?>'
+    });
 
     /* TANPA responsive: tidak ada kolom yang dikolaps, jadi tidak ada tombol
        "+" di depan Reference (diminta pemakai 1 Des 2026).
