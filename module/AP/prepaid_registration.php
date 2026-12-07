@@ -459,9 +459,18 @@ $RENTANG = 'Period ' . date('d M Y', strtotime(ppd_dari_efektif($f_dari)))
         <a href="#" class="app-btn app-btn-light app-btn-ctl app-btn-sm" id="ppd-vw-penuh" target="_blank">
           <i class="fa fa-external-link" aria-hidden="true"></i> Open full page
         </a>
+        <?php
+        /* Tombol Edit di modal View ikut peran 'Acct - Prepaid Expense Edit',
+           sama dgn tombol Edit di kolom Action - kalau hanya salah satu yang
+           dijaga, yang tidak berhak masih punya satu pintu masuk.
+           JavaScript yang mengatur href & toggle-nya di bawah aman walaupun
+           elemennya tidak ada: jQuery pada kumpulan kosong tidak berbuat
+           apa-apa. */
+        if (ppd_boleh_edit($conn1)) { ?>
         <a href="#" class="app-btn app-btn-warning app-btn-ctl app-btn-sm" id="ppd-vw-ubah">
           <i class="fa fa-pencil" aria-hidden="true"></i> Edit
         </a>
+        <?php } ?>
         <button type="button" class="app-btn app-btn-light app-btn-ctl app-btn-sm" data-dismiss="modal">Close</button>
       </div>
     </div>
