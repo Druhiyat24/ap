@@ -120,9 +120,9 @@ $query = mysqli_query($conn2,$sql);
             <td style="text-align : center;" value = "'.$row2['nama_pc'].'">'.$row2['nama_pc'].'</td>
             <td style="text-align : center;" value = "'.$row2['reff_doc'].'">'.$row2['reff_doc'].'</td>
             <td style="text-align : left;" value = "'.$row2['keterangan'].'">'.$row2['keterangan'].'</td>
-            <td style="text-align : right;" value = "'.$row2['debit_idr'].'">'.number_format($row2['debit_idr'],2).'</td>
-            <td style="text-align : right;" value = "'.$row2['credit_idr'].'">'.number_format($row2['credit_idr'],2).'</td>
-            <td style="text-align : right;" value = "'.$row2['saldo_akhir'].'">'.number_format($row2['saldo_akhir'],2).'</td>
+            <td style="text-align : right;" value = "'.round($row2['debit_idr'],2).'">'.number_format($row2['debit_idr'],2).'</td>
+            <td style="text-align : right;" value = "'.round($row2['credit_idr'],2).'">'.number_format($row2['credit_idr'],2).'</td>
+            <td style="text-align : right;" value = "'.round($row2['saldo_akhir'],2).'">'.number_format($row2['saldo_akhir'],2).'</td>
             </tr>
             ';
          

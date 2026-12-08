@@ -190,25 +190,17 @@ a.gl-doc-link:hover{ text-decoration:underline; }
 
 <script type="text/javascript">
 /* ---- Pembulatan angka General Ledger ----
-   Dua angka di belakang koma seperti biasa, TAPI kalau nilainya memang
-   berdesimal lebih halus, ditampilkan EMPAT. Dulu semuanya dipaksa dua,
-   sehingga angka yang aslinya 4 desimal terpotong di layar.
+   SELALU dua angka di belakang koma - di tabel utama maupun di popup
+   rincian jurnal. Sama dengan ekspor Excel-nya (export_gl.php), jadi
+   layar dan Excel tidak pernah beda angka.
 
-   Kenapa perlu: di tbl_list_journal, kolom `debit`, `credit`, dan `rate`
-   bertipe double(16,4) - diperiksa 12 Okt 2026, 9.752 dari 195.312 baris
-   tahun 2026 desimalnya memang lebih dari dua (mis. 10.538.089,0290).
-   Kolom `debit_idr`/`credit_idr` bertipe (16,2), jadi di tabel utama
-   hasilnya tetap dua - pembantu ini tidak mengubah tampilannya di sana.
-
-   Pembandingnya lewat TEKS (toFixed), bukan v*100, supaya tidak kena
-   galat pembulatan biner pada angka besar: 1.23*100 di JavaScript
-   menghasilkan 122.99999999999999, dan itu akan salah dibaca sbg
-   "punya desimal lebih halus". */
+   Catatan: 12 Okt 2026 pernah dibuat ikut angka aslinya (dua desimal
+   biasa, empat kalau nilainya memang lebih halus), tapi 8 Des 2026
+   dikembalikan ke dua atas permintaan pemakainya. */
 function glAngka(v) {
   v = parseFloat(v);
   if (isNaN(v)) { return v; }
-  var d = v.toFixed(4).slice(-2) === '00' ? 2 : 4;
-  return v.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+  return v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 </script>
 
@@ -266,11 +258,8 @@ function glAngka(v) {
                 let val = parseFloat(data);
                 if (isNaN(val)) return data;
 
-                /* Kolom ini isinya debit_idr/credit_idr/saldo_akhir yang
-                   bertipe (16,2), jadi hasilnya tetap dua angka - sama dgn
-                   ekspor Excel-nya (number_format(...,2)). Lewat glAngka()
-                   supaya kalau kelak kolomnya diganti ke nilai 4 desimal,
-                   angkanya tidak ikut terpotong. */
+                /* Debit/Credit/Saldo: dua angka di belakang koma, sama
+                   dgn ekspor Excel-nya (number_format(...,2)). */
                 return glAngka(val);
               }
             },
@@ -320,8 +309,9 @@ var glEsc = function (s) {
   return String(s === null || s === undefined ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 };
-/* Modal rincian jurnal menampilkan rate, debit, dan credit - ketiganya
-   double(16,4), jadi DI SINILAH empat desimal itu muncul. */
+/* Modal rincian jurnal: rate, debit, dan credit di tbl_list_journal
+   bertipe double(16,4), tapi di sini ikut dibulatkan dua juga supaya
+   seragam dgn tabel utama. */
 var glNf = function (v) {
   v = parseFloat(v); if (isNaN(v)) { v = 0; }
   return glAngka(v);
