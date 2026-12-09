@@ -1,3 +1,7 @@
+<?php /* Penanda untuk SweetAlert loading di halamannya - lihat inc_swal_ekspor.php. Harus paling atas, sebelum keluaran apa pun. */
+if (!empty($_GET['dl_token'])) {
+    setcookie('dl_token', preg_replace('/[^0-9]/', '', $_GET['dl_token']), time() + 60, '/');
+} ?>
 <html>
 <head>
     <title>Export Data General Ledger </title>
@@ -30,6 +34,7 @@
     header("Content-type: application/vnd-ms-excel");
     header("Content-Disposition: attachment; filename=fabric transaction item out.xls");
     include '../../conn/conn.php';
+    require_once __DIR__ . "/pabean_functions.php";
     $start_date = date("d F Y",strtotime($_GET['start_date']));
     $end_date = date("d F Y",strtotime($_GET['end_date']));
 
@@ -96,10 +101,10 @@
                 <td style="text-align : left;" value = "'.$row2['size'].'">'.$row2['size'].'</td>
                 <td style="text-align : left;" value = "'.$row2['no_invoice'].'">'.$row2['no_invoice'].'</td>
                 <td style="text-align : left;" value = "'.$row2['dok_bc'].'">'.$row2['dok_bc'].'</td>
-                <td style="text-align : left;" value = "'.$row2['no_aju'].'">'.$row2['no_aju'].'</td>
-                <td style="width: 100px;" value = "'.$row2['tgl_aju'].'">'.date("d-M-Y",strtotime($row2['tgl_aju'])).'</td>
-                <td style="text-align : left;" value = "'.$row2['no_daftar'].'">'.$row2['no_daftar'].'</td>
-                <td style="width: 100px;" value = "'.$row2['tgl_daftar'].'">'.date("d-M-Y",strtotime($row2['tgl_daftar'])).'</td>
+                <td style="text-align : left;mso-number-format:\'@\';" value = "'.caNoPabean($row2['no_aju']).'">'.caNoPabean($row2['no_aju']).'</td>
+                <td style="width: 100px;" value = "'.caTglPabean($row2['no_aju'], $row2['tgl_aju'], "d-M-Y").'">'.caTglPabean($row2['no_aju'], $row2['tgl_aju'], "d-M-Y").'</td>
+                <td style="text-align : left;mso-number-format:\'@\';" value = "'.caNoPabean($row2['no_daftar']).'">'.caNoPabean($row2['no_daftar']).'</td>
+                <td style="width: 100px;" value = "'.caTglPabean($row2['no_daftar'], $row2['tgl_daftar'], "d-M-Y").'">'.caTglPabean($row2['no_daftar'], $row2['tgl_daftar'], "d-M-Y").'</td>
                 <td style="text-align : left;" value = "'.$row2['tujuan'].'">'.$row2['tujuan'].'</td>
                 <td style="text-align : right;" value = "'.$row2['qty_out'].'">'.number_format($row2['qty_out'],2).'</td>
                 <td style="text-align : left;" value = "'.$row2['satuan'].'">'.$row2['satuan'].'</td>

@@ -1,4 +1,5 @@
 <?php include '../header.php' ?>
+<?php require_once __DIR__ . "/pabean_functions.php"; ?>
 
     <!-- MAIN -->
     <div class="col p-4">
@@ -127,17 +128,16 @@
             $ttl_width = $width;
             $ttl_width_ = $ttl_width . "px";
             }   
-                if ($ttl_width_ <= 0) {
-                    $hidden = 'hidden';
-                }else{
-                    $hidden = '';
-                }
+                /* Kotak hasil TIDAK pernah disembunyikan lagi - tabelnya
+                   selalu ditampilkan, lihat catatan di blok query di bawah. */
+                $hidden = '';
         ?>
         <input type='hidden' name='fil_width' id='fil_width' value="<?= $ttl_width_;?>" />
     <div class="box body" <?= $hidden;?>>
         <div class="row">       
             <div class="col-md-12">
-   <div class=" tableFix card-body table-responsive p-0" style="width: <?= $ttl_width_;?>;height: 400px;">
+   <?php /* Tirai loading area tabel - 9 Des 2026 */ include 'inc_tirai_muat.php'; ?>
+   <div class="card-body p-0" id="kotakTabel">
     <table id="datatable" class="table table-bordered table-head-fixed text-nowrap" width="100%">         
 <!-- <table id="datatable" class="table table-striped table-bordered" role="grid" cellspacing="0" width="100%"> -->
     <thead>
@@ -191,6 +191,21 @@
     $nama_supp = isset($_POST['nama_supp']) ? $_POST['nama_supp']: null; 
     $start_date = date("Y-m-d",strtotime($_POST['start_date']));
     $end_date = date("Y-m-d",strtotime($_POST['end_date']));               
+    } else {
+        /* MUAT PERTAMA: langsung jalankan query memakai nilai bawaan form -
+           Tipe ALL, Supplier ALL, dan tanggal HARI INI (kotak From/To di atas
+           juga berisi date("d-m-Y") pada muat pertama, jadi angkanya cocok).
+
+           Dulu halaman ini tidak menjalankan query apa pun saat dibuka, kotak
+           hasilnya disembunyikan, lalu JavaScript menekan tombol Submit
+           sendiri. Akibatnya halaman dimuat DUA KALI dan di antaranya pemakai
+           melihat halaman separuh jadi: kepala tabel sudah ada, barisnya
+           belum, dropdown dan DataTables belum terpasang. Diminta pemakai
+           9 Des 2026 supaya begitu masuk langsung kelihatan tabelnya. */
+        $nama_tipe  = 'ALL';
+        $nama_supp  = 'ALL';
+        $start_date = $date_now;
+        $end_date   = $date_now;
     }
 
     if ($nama_tipe == 'Bahan Baku') {
@@ -200,7 +215,7 @@
             $where = "where mid(a.bppbno,4,1) in ('A','F','B') and mid(a.bppbno,4,2)!='FG' and d.tipe_sup = 'S' and bppbdate between '$start_date' and '$end_date' and supplier = '$nama_supp' group by a.bppbno_int order by bppbdate";
         }
 
-    $sql = mysqli_query($conn1,"select a.id,if(a.bppbno_int!='',a.bppbno_int,a.bppbno) bppbno,bppbdate,a.invno,a.jenis_dok,right(a.nomor_aju,6) no_aju,a.tanggal_aju, lpad(a.bcno,6,'0') bcno,a.bcdate,supplier, ph.pono,ph.tipe_com,a.id_item,concat(itemdesc,' ',add_info) itemdesc,s.color,s.size, sum(a.qty) qty,sum(a.qty) as qty_good,0 as qty_reject, a.unit,ac.kpno ws,ac.styleno,a.curr,coalesce(ph.tax,0) tax, max(a.price) price,SUM(a.qty * a.price) dpp, SUM((a.qty * a.price) + ((a.qty * a.price) * coalesce(ph.tax,0) /100)) total, SUM((a.qty * a.price) * coalesce(ph.tax,0) /100) ppn,a.jenis_trans, '' upt_no_inv,'' upt_tgl_inv,'' upt_no_faktur,'' upt_tgl_faktur from bppb a inner join masteritem s on a.id_item=s.id_item inner join mastersupplier d on a.id_supplier=d.id_supplier left join (select id_jo,id_so from jo_det group by id_jo ) tmpjod on tmpjod.id_jo=a.id_jo left join (select bppbno as no_req,idws_act from bppb_req group by no_req) br on a.bppbno_req = br.no_req left join so on tmpjod.id_so=so.id left join act_costing ac on so.id_cost=ac.id left join (select pono,bpbno from bpb GROUP BY bpbno_int) bpb on bpb.bpbno = a.bpbno_ro left JOIN (select pono,tipe_com,po_header.tax from po_header_draft inner join po_header on po_header_draft.id = po_header.id_draft where po_header.app = 'A' GROUP BY pono) ph on ph.pono = bpb.pono $where");
+    $sql = mysqli_query($conn1,"select a.id,if(a.bppbno_int!='',a.bppbno_int,a.bppbno) bppbno,bppbdate,a.invno,a.jenis_dok,right(a.nomor_aju,6) no_aju,a.tanggal_aju, lpad(nullif(trim(a.bcno),''),6,'0') bcno,a.bcdate,supplier, ph.pono,ph.tipe_com,a.id_item,concat(itemdesc,' ',add_info) itemdesc,s.color,s.size, sum(a.qty) qty,sum(a.qty) as qty_good,0 as qty_reject, a.unit,ac.kpno ws,ac.styleno,a.curr,coalesce(ph.tax,0) tax, max(a.price) price,SUM(a.qty * a.price) dpp, SUM((a.qty * a.price) + ((a.qty * a.price) * coalesce(ph.tax,0) /100)) total, SUM((a.qty * a.price) * coalesce(ph.tax,0) /100) ppn,a.jenis_trans, '' upt_no_inv,'' upt_tgl_inv,'' upt_no_faktur,'' upt_tgl_faktur from bppb a inner join masteritem s on a.id_item=s.id_item inner join mastersupplier d on a.id_supplier=d.id_supplier left join (select id_jo,id_so from jo_det group by id_jo ) tmpjod on tmpjod.id_jo=a.id_jo left join (select bppbno as no_req,idws_act from bppb_req group by no_req) br on a.bppbno_req = br.no_req left join so on tmpjod.id_so=so.id left join act_costing ac on so.id_cost=ac.id left join (select pono,bpbno from bpb GROUP BY bpbno_int) bpb on bpb.bpbno = a.bpbno_ro left JOIN (select pono,tipe_com,po_header.tax from po_header_draft inner join po_header on po_header_draft.id = po_header.id_draft where po_header.app = 'A' GROUP BY pono) ph on ph.pono = bpb.pono $where");
 
     }elseif ($nama_tipe == 'Barang Dalam Proses') {
         if ($nama_supp == 'ALL') {
@@ -219,7 +234,7 @@
             $where2 = "where mid(bppbno,1,3) in ('Gen') and bppbdate between '$start_date' and '$end_date' group by bppbno and supplier = '$nama_supp' order by bppbdate";
         }
 
-    $sql = mysqli_query($conn1,"(select a.id, if(a.bppbno_int!='',a.bppbno_int,a.bppbno) bppbno, a.bppbdate,a.invno,a.jenis_dok,right(a.nomor_aju,6) no_aju,a.tanggal_aju, lpad(a.bcno,6,'0') bcno,a.bcdate,d.supplier, ph.pono,ph.tipe_com,a.id_item, itemdesc itemdesc,s.color,s.size,sum(a.qty) qty,sum(a.qty) as qty_good,0 as qty_reject, a.unit,'' ws, '' styleno,a.curr,coalesce(ph.tax,0) tax,max(a.price) price, SUM(a.qty * a.price) dpp, SUM((a.qty * a.price) + ((a.qty * a.price) * coalesce(ph.tax,0) /100)) total, SUM((a.qty * a.price) * coalesce(ph.tax,0) /100) ppn, a.jenis_trans, '' upt_no_inv,'' upt_tgl_inv,'' upt_no_faktur,'' upt_tgl_faktur from bppb a inner join masteritem s on a.id_item=s.id_item inner join mastersupplier d on a.id_supplier=d.id_supplier left join bpb on a.bpbno_ro = bpb.bpbno and a.id_item = bpb.id_item left JOIN (select pono,tipe_com,po_header.tax from po_header_draft inner join po_header on po_header_draft.id = po_header.id_draft where po_header.app = 'A' GROUP BY pono) ph on ph.pono = bpb.pono $where) UNION (select id,bppbno,bppbdate,invno,jenis_dok,no_aju,tanggal_aju,bcno,bcdate,supplier,pono,tipe_com,id_item,itemdesc,color,size,sum(qty) qty,sum(qty_good) qty_good,qty_reject,unit,ws,styleno,curr,tax,price,sum(dpp) dpp,sum(total) total,sum(ppn) ppn,jenis_trans,upt_no_inv,upt_tgl_inv,upt_no_faktur,upt_tgl_faktur from tbl_return_report $where2)");
+    $sql = mysqli_query($conn1,"(select a.id, if(a.bppbno_int!='',a.bppbno_int,a.bppbno) bppbno, a.bppbdate,a.invno,a.jenis_dok,right(a.nomor_aju,6) no_aju,a.tanggal_aju, lpad(nullif(trim(a.bcno),''),6,'0') bcno,a.bcdate,d.supplier, ph.pono,ph.tipe_com,a.id_item, itemdesc itemdesc,s.color,s.size,sum(a.qty) qty,sum(a.qty) as qty_good,0 as qty_reject, a.unit,'' ws, '' styleno,a.curr,coalesce(ph.tax,0) tax,max(a.price) price, SUM(a.qty * a.price) dpp, SUM((a.qty * a.price) + ((a.qty * a.price) * coalesce(ph.tax,0) /100)) total, SUM((a.qty * a.price) * coalesce(ph.tax,0) /100) ppn, a.jenis_trans, '' upt_no_inv,'' upt_tgl_inv,'' upt_no_faktur,'' upt_tgl_faktur from bppb a inner join masteritem s on a.id_item=s.id_item inner join mastersupplier d on a.id_supplier=d.id_supplier left join bpb on a.bpbno_ro = bpb.bpbno and a.id_item = bpb.id_item left JOIN (select pono,tipe_com,po_header.tax from po_header_draft inner join po_header on po_header_draft.id = po_header.id_draft where po_header.app = 'A' GROUP BY pono) ph on ph.pono = bpb.pono $where) UNION (select id,bppbno,bppbdate,invno,jenis_dok,no_aju,tanggal_aju,bcno,bcdate,supplier,pono,tipe_com,id_item,itemdesc,color,size,sum(qty) qty,sum(qty_good) qty_good,qty_reject,unit,ws,styleno,curr,tax,price,sum(dpp) dpp,sum(total) total,sum(ppn) ppn,jenis_trans,upt_no_inv,upt_tgl_inv,upt_no_faktur,upt_tgl_faktur from tbl_return_report $where2)");
 
     }elseif ($nama_tipe == 'ALL') {
         if ($nama_supp == 'ALL') {
@@ -234,11 +249,11 @@
             $where4 = "where mid(bppbno,1,3) in ('Gen') and bppbdate between '$start_date' and '$end_date' group by bppbno and supplier = '$nama_supp' order by bppbdate";
         }
 
-        $sql1  = "(select a.id,if(a.bppbno_int!='',a.bppbno_int,a.bppbno) bppbno,bppbdate,a.invno,a.jenis_dok,right(a.nomor_aju,6) no_aju,a.tanggal_aju, lpad(a.bcno,6,'0') bcno,a.bcdate,supplier, ph.pono,ph.tipe_com,a.id_item,concat(itemdesc,' ',add_info) itemdesc,s.color,s.size, sum(a.qty) qty,sum(a.qty) as qty_good,0 as qty_reject, a.unit,ac.kpno ws,ac.styleno,a.curr,coalesce(ph.tax,0) tax, max(a.price) price,SUM(a.qty * a.price) dpp, SUM((a.qty * a.price) + ((a.qty * a.price) * coalesce(ph.tax,0) /100)) total, SUM((a.qty * a.price) * coalesce(ph.tax,0) /100) ppn,a.jenis_trans, '' upt_no_inv,'' upt_tgl_inv,'' upt_no_faktur,'' upt_tgl_faktur from bppb a inner join masteritem s on a.id_item=s.id_item inner join mastersupplier d on a.id_supplier=d.id_supplier left join (select id_jo,id_so from jo_det group by id_jo ) tmpjod on tmpjod.id_jo=a.id_jo left join (select bppbno as no_req,idws_act from bppb_req group by no_req) br on a.bppbno_req = br.no_req left join so on tmpjod.id_so=so.id left join act_costing ac on so.id_cost=ac.id left join (select pono,bpbno from bpb GROUP BY bpbno_int) bpb on bpb.bpbno = a.bpbno_ro left JOIN (select pono,tipe_com,po_header.tax from po_header_draft inner join po_header on po_header_draft.id = po_header.id_draft where po_header.app = 'A' GROUP BY pono) ph on ph.pono = bpb.pono $where1)";
+        $sql1  = "(select a.id,if(a.bppbno_int!='',a.bppbno_int,a.bppbno) bppbno,bppbdate,a.invno,a.jenis_dok,right(a.nomor_aju,6) no_aju,a.tanggal_aju, lpad(nullif(trim(a.bcno),''),6,'0') bcno,a.bcdate,supplier, ph.pono,ph.tipe_com,a.id_item,concat(itemdesc,' ',add_info) itemdesc,s.color,s.size, sum(a.qty) qty,sum(a.qty) as qty_good,0 as qty_reject, a.unit,ac.kpno ws,ac.styleno,a.curr,coalesce(ph.tax,0) tax, max(a.price) price,SUM(a.qty * a.price) dpp, SUM((a.qty * a.price) + ((a.qty * a.price) * coalesce(ph.tax,0) /100)) total, SUM((a.qty * a.price) * coalesce(ph.tax,0) /100) ppn,a.jenis_trans, '' upt_no_inv,'' upt_tgl_inv,'' upt_no_faktur,'' upt_tgl_faktur from bppb a inner join masteritem s on a.id_item=s.id_item inner join mastersupplier d on a.id_supplier=d.id_supplier left join (select id_jo,id_so from jo_det group by id_jo ) tmpjod on tmpjod.id_jo=a.id_jo left join (select bppbno as no_req,idws_act from bppb_req group by no_req) br on a.bppbno_req = br.no_req left join so on tmpjod.id_so=so.id left join act_costing ac on so.id_cost=ac.id left join (select pono,bpbno from bpb GROUP BY bpbno_int) bpb on bpb.bpbno = a.bpbno_ro left JOIN (select pono,tipe_com,po_header.tax from po_header_draft inner join po_header on po_header_draft.id = po_header.id_draft where po_header.app = 'A' GROUP BY pono) ph on ph.pono = bpb.pono $where1)";
 
         $sql2 = "(select id,bppbno,bppbdate,invno,jenis_dok,no_aju,tanggal_aju,bcno,bcdate,supplier,pono,tipe_com,id_item,itemdesc,color,size,sum(qty) qty,sum(qty_good) qty_good,qty_reject,unit,ws,styleno,curr,tax,price,sum(dpp) dpp,sum(total) total,sum(ppn) ppn,jenis_trans,upt_no_inv,upt_tgl_inv,upt_no_faktur,upt_tgl_faktur from tbl_return_report $where2)";
 
-        $sql3 = "(select a.id, if(a.bppbno_int!='',a.bppbno_int,a.bppbno) bppbno, a.bppbdate,a.invno,a.jenis_dok,right(a.nomor_aju,6) no_aju,a.tanggal_aju, lpad(a.bcno,6,'0') bcno,a.bcdate,d.supplier, ph.pono,ph.tipe_com,a.id_item, itemdesc itemdesc,s.color,s.size,sum(a.qty) qty,sum(a.qty) as qty_good,0 as qty_reject, a.unit,'' ws, '' styleno,a.curr,coalesce(ph.tax,0) tax,max(a.price) price, SUM(a.qty * a.price) dpp, SUM((a.qty * a.price) + ((a.qty * a.price) * coalesce(ph.tax,0) /100)) total, SUM((a.qty * a.price) * coalesce(ph.tax,0) /100) ppn, a.jenis_trans, '' upt_no_inv,'' upt_tgl_inv,'' upt_no_faktur,'' upt_tgl_faktur from bppb a inner join masteritem s on a.id_item=s.id_item inner join mastersupplier d on a.id_supplier=d.id_supplier left join bpb on a.bpbno_ro = bpb.bpbno and a.id_item = bpb.id_item left JOIN (select pono,tipe_com,po_header.tax from po_header_draft inner join po_header on po_header_draft.id = po_header.id_draft where po_header.app = 'A' GROUP BY pono) ph on ph.pono = bpb.pono $where3)";
+        $sql3 = "(select a.id, if(a.bppbno_int!='',a.bppbno_int,a.bppbno) bppbno, a.bppbdate,a.invno,a.jenis_dok,right(a.nomor_aju,6) no_aju,a.tanggal_aju, lpad(nullif(trim(a.bcno),''),6,'0') bcno,a.bcdate,d.supplier, ph.pono,ph.tipe_com,a.id_item, itemdesc itemdesc,s.color,s.size,sum(a.qty) qty,sum(a.qty) as qty_good,0 as qty_reject, a.unit,'' ws, '' styleno,a.curr,coalesce(ph.tax,0) tax,max(a.price) price, SUM(a.qty * a.price) dpp, SUM((a.qty * a.price) + ((a.qty * a.price) * coalesce(ph.tax,0) /100)) total, SUM((a.qty * a.price) * coalesce(ph.tax,0) /100) ppn, a.jenis_trans, '' upt_no_inv,'' upt_tgl_inv,'' upt_no_faktur,'' upt_tgl_faktur from bppb a inner join masteritem s on a.id_item=s.id_item inner join mastersupplier d on a.id_supplier=d.id_supplier left join bpb on a.bpbno_ro = bpb.bpbno and a.id_item = bpb.id_item left JOIN (select pono,tipe_com,po_header.tax from po_header_draft inner join po_header on po_header_draft.id = po_header.id_draft where po_header.app = 'A' GROUP BY pono) ph on ph.pono = bpb.pono $where3)";
 
         $sql4 = "(select id,bppbno,bppbdate,invno,jenis_dok,no_aju,tanggal_aju,bcno,bcdate,supplier,pono,tipe_com,id_item,itemdesc,color,size,sum(qty) qty,sum(qty_good) qty_good,qty_reject,unit,ws,styleno,curr,tax,price,sum(dpp) dpp,sum(total) total,sum(ppn) ppn,jenis_trans,upt_no_inv,upt_tgl_inv,upt_no_faktur,upt_tgl_faktur from tbl_return_report $where4)";
 
@@ -271,11 +286,19 @@
         $ppn_idr = $row['ppn'] * $rates;
         $ttl_idr = $row['total'] * $rates;
 
-        if ($tanggal_aju == '1970-01-01' || $tanggal_aju == '0000-00-00'|| $tanggal_aju == '') {
-            $tgl_aju = '';
-        } else{
-            $tgl_aju = date("d-M-Y",strtotime($row['tanggal_aju']));
-        }
+        /* Nomor & tanggal pabean - aturan yang sama dengan versi Detail-nya,
+           lihat pabean_functions.php. Nomornya kosong -> tanggalnya ikut
+           distrip, supaya tidak ada 01-Jan-1970 dan tidak ada tanggal
+           menggantung tanpa nomornya. Diminta pemakai 9 Des 2026.
+
+           Catatan No Daftar: query-nya memakai lpad bcno jadi 6 digit, dan
+           lpad atas teks KOSONG menghasilkan 000000 - nomor palsu yang
+           kelihatan sah. Karena itu lpad-nya sekarang dibungkus nullif supaya
+           yang kosong tetap NULL dan berakhir jadi strip di sini. */
+        $no_aju_tampil    = caNoPabean($row['no_aju']);
+        $tgl_aju          = caTglPabean($row['no_aju'], $row['tanggal_aju'], "d-M-Y");
+        $no_daftar_tampil = caNoPabean($row['bcno']);
+        $tgl_daftar       = caTglPabean($row['bcno'], $row['bcdate'], "d-M-Y");
 
 
         if ($noinv == '') {
@@ -283,7 +306,7 @@
             $tgl_inv = '-';
         } else{
             $no_inv = $row['upt_no_inv']; 
-            $tgl_inv = date("d-M-Y",strtotime($row['upt_tgl_inv']));
+            $tgl_inv = caTglPabean($row['upt_no_inv'], $row['upt_tgl_inv'], "d-M-Y");
         }
 
         if ($nofaktur == '') {
@@ -291,7 +314,7 @@
             $tgl_faktur = '-';
         } else{
             $no_faktur = $row['upt_no_faktur']; 
-            $tgl_faktur = date("d-M-Y",strtotime($row['upt_tgl_faktur']));
+            $tgl_faktur = caTglPabean($row['upt_no_faktur'], $row['upt_tgl_faktur'], "d-M-Y");
         }
 
         if(strpos($no_bpb, 'GACC') !== false) {
@@ -312,10 +335,10 @@
             <td style="width: 100px;" value = "'.$row['bppbdate'].'">'.date("d-M-Y",strtotime($row['bppbdate'])).'</td>
             <td style="width: 150px;" value = "'.$row['invno'].'">'.$row['invno'].'</td>
             <td style="width: 150px;" value = "'.$row['jenis_dok'].'">'.$row['jenis_dok'].'</td>
-            <td style="width: 150px;" value = "'.$row['no_aju'].'">'.$row['no_aju'].'</td>
+            <td style="width: 150px;" value = "'.$no_aju_tampil.'">'.$no_aju_tampil.'</td>
             <td style="width: 150px;" value = "'.$tgl_aju.'">'.$tgl_aju.'</td>
-            <td style="width: 150px;" value = "'.$row['bcno'].'">'.$row['bcno'].'</td>
-            <td style="width: 150px;" value = "'.$row['bcdate'].'">'.date("d-M-Y",strtotime($row['bcdate'])).'</td>
+            <td style="width: 150px;" value = "'.$no_daftar_tampil.'">'.$no_daftar_tampil.'</td>
+            <td style="width: 150px;" value = "'.$tgl_daftar.'">'.$tgl_daftar.'</td>
             <td style="width: 150px;" value = "'.$row['supplier'].'">'.$row['supplier'].'</td>
             <td style="width: 150px;" value = "'.$row['pono'].'">'.$row['pono'].'</td>
             <td style="width: 150px;" value = "'.$row['tipe_com'].'">'.$row['tipe_com'].'</td>
@@ -441,11 +464,10 @@ function SidebarCollapse () {
     document.getElementById('inp_width').value=divbody;
     var divWidth = document.getElementById("sidebar-container").clientWidth; 
     document.getElementById('div_width').value=divWidth;
-    var fil_width = document.getElementById('fil_width').value;
-    if (fil_width <= 0) {
-    document.getElementById('submit').click();
-    }else{ 
-    }
+    /* Dulu di sini JavaScript menekan Submit sendiri waktu fil_width masih 0
+       (muat pertama), supaya tabelnya terisi. Sudah tidak perlu: query-nya
+       kini langsung jalan memakai nilai bawaan form, jadi halamannya cukup
+       dimuat SEKALI. Dihapus 9 Des 2026. */
 });
 </script>
 
@@ -463,7 +485,7 @@ $(function() {
         $start_date = $_POST['start_date'];
         $end_date = $_POST['end_date'];
         ?>
-    location.href = "ekspor_lap_return_pembelian_global.php?status=<?= $nama_tipe;?>&nama_supp=<?= $nama_supp;?>&start_date=<?= $start_date;?>&end_date=<?= $end_date;?>";
+    location.href = swalEksporMulai("ekspor_lap_return_pembelian_global.php?status=<?= $nama_tipe;?>&nama_supp=<?= $nama_supp;?>&start_date=<?= $start_date;?>&end_date=<?= $end_date;?>");
 };
 </script>
 
@@ -542,6 +564,52 @@ function alert_approve() {
 <!--<script src="//netdna.bootstrapcdn.com/bootstrap/3.2.0/js/bootstrap.min.js"></script>
 <script src="//code.jquery.com/jquery-1.11.1.min.js"></script>-->
   
+<script type="text/javascript">
+    /* Tabel laporan dijadikan DataTables - diminta pemakai 9 Des 2026.
+       Paging 10 baris: setelan tetap yang diminta pemakai untuk semua
+       DataTables di aplikasi ini.
+
+       Gulungan mendatar dipegang DataTables (scrollX), bukan div pembungkus,
+       supaya kotak Search dan nomor paging berada di LUAR area gulung dan
+       tetap diam waktu tabelnya digeser ke kanan.
+
+       Urutan di bawah TIDAK boleh ditukar - lihat inc_tirai_muat.php:
+       pembungkusnya ditampilkan dulu (DataTables mengukur lebar kolom saat
+       inisialisasi, elemen tersembunyi lebarnya nol), baru tirainya dibuka. */
+    $(document).ready(function () {
+        var $tabel = $('#datatable');
+        if (!$tabel.length) { tiraiMuatSelesai(); return; }
+
+        tiraiMuatTampilkan();
+
+        /* autoWidth WAJIB true kalau scrollX dipakai: scrollX memecah tabel
+           jadi dua - satu untuk kepala, satu untuk isi - dan lebar kolom
+           keduanya baru disamakan kalau DataTables diizinkan mengukur.
+           Dengan autoWidth false keduanya melebar sendiri dan kepala tabel
+           tidak sejajar lagi dengan isinya (kejadian 9 Des 2026 di laporan
+           Cost Accounting Fabric). Tabel di sini aman untuk scrollX karena
+           kepalanya SATU baris dan tidak punya <tfoot> - dua hal itulah yang
+           membuat laporan Fabric tidak bisa memakainya. */
+        var tabelLaporan = $tabel.DataTable({
+            paging: true,
+            searching: true,
+            info: true,
+            autoWidth: true,
+            scrollX: true,
+            scrollY: '55vh',
+            scrollCollapse: true,
+            pageLength: 10,
+            lengthMenu: [[10, 25, 50, 100, -1], [10, 25, 50, 100, 'All']]
+        });
+
+        tabelLaporan.columns.adjust();
+        $(window).on('resize', function () { tabelLaporan.columns.adjust(); });
+
+        tiraiMuatSelesai();
+    });
+</script>
+<?php /* SweetAlert loading untuk tombol Excel - 9 Des 2026 */
+      include 'inc_swal_ekspor.php'; ?>
 </body>
 
 </html>

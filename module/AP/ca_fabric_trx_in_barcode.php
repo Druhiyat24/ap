@@ -231,6 +231,30 @@ function SidebarCollapse () {
     return `${p[2]}-${p[1]}-${p[0]}`;
 }
 
+    // Tanggal pabean: kalau NOMORNYA kosong atau strip, tanggalnya ikut
+    // distrip. Datanya datang dari API, jadi aturannya dipasang di sini -
+    // sama dengan caTglPabean() di pabean_functions.php milik halaman
+    // dan ekspor yang merender sendiri. Diminta pemakai 9 Des 2026.
+    function caTglPabean(nomor, tanggal) {
+        var n = (nomor === null || nomor === undefined) ? '' : String(nomor).trim();
+        if (n === '' || n === '-') { return '-'; }
+
+        var t = (tanggal === null || tanggal === undefined) ? '' : String(tanggal).trim();
+        if (t === '' || t.substr(0, 10) === '0000-00-00' || t.indexOf('1970') !== -1) { return '-'; }
+
+        return t;
+    }
+
+    // Nomor pabean: API mengirim null kalau dokumennya memang tidak punya
+    // nomor aju / daftar, dan sel kosong kelihatan seperti data hilang.
+    // Diseragamkan jadi strip, sama dengan laporan yang merender sendiri.
+    function caNoPabean(nomor) {
+        var n = (nomor === null || nomor === undefined) ? '' : String(nomor).trim();
+        if (n === '') { return '-'; }
+        // selalu 6 digit - yang panjang diambil 6 paling belakang
+        return (n.length > 6) ? n.slice(-6) : n;
+    }
+
          let datatable = $("#mytable").DataTable({
             ordering: false,
             processing: true,
@@ -238,6 +262,8 @@ function SidebarCollapse () {
             pageLength: 10,
             searching: true,
             info: true,
+            /* scrollX dimatikan lagi 9 Des 2026 - lihat catatan di
+               ca_fabric_trx_in_new.php. Kepala tabel jadi tidak sejajar. */
             autoWidth: false,
             scrollX: false,
         ajax: {
@@ -288,16 +314,20 @@ function SidebarCollapse () {
                 data: 'type_bc'
             },
             {
-                data: 'no_aju'
+                data: 'no_aju',
+                render: function (data) { return caNoPabean(data); }
             },
             {
-                data: 'tgl_aju'
+                data: 'tgl_aju',
+                render: function (data, type, row) { return caTglPabean(row.no_aju, data); }
             },
             {
-                data: 'no_daftar'
+                data: 'no_daftar',
+                render: function (data) { return caNoPabean(data); }
             },
             {
-                data: 'tgl_daftar'
+                data: 'tgl_daftar',
+                render: function (data, type, row) { return caTglPabean(row.no_daftar, data); }
             },
             {
                 data: 'supplier'
@@ -400,7 +430,7 @@ document.getElementById('btnExportExcel').addEventListener('click', function(e) 
     let ed = toYmd(document.getElementById('end_date').value);
 
     // set dynamic href
-    this.href = `ekspor_ca_fabric_trx_in_barcode.php?start_date=${sd}&end_date=${ed}`;
+    this.href = swalEksporMulai(`ekspor_ca_fabric_trx_in_barcode.php?start_date=${sd}&end_date=${ed}`);
 });
 
 </script>
@@ -448,6 +478,8 @@ document.getElementById('btnExportExcel').addEventListener('click', function(e) 
 <!--<script src="//netdna.bootstrapcdn.com/bootstrap/3.2.0/js/bootstrap.min.js"></script>
     <script src="//code.jquery.com/jquery-1.11.1.min.js"></script>-->
 
+<?php /* SweetAlert loading untuk tombol Excel - 9 Des 2026 */
+      include 'inc_swal_ekspor.php'; ?>
 </body>
 
 </html>
