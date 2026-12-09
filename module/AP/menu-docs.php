@@ -21,6 +21,65 @@ if ($current_user !== 'indro') {
 // disabled "belum" placeholder so the sidebar always matches the app's actual
 // menu shape. To document another item, just fill in its 'doc' key.
 $menuGroups = [
+    'master' => [
+        'title' => 'Master',
+        'icon'  => 'fa-database',
+        'items' => [
+            'master-cash-flow'     => ['title' => 'Cash Flow',        'icon' => 'fa-exchange',   'path' => 'module/AP/master-cash-flow.php',     'doc' => null],
+            'master-coa-category1' => ['title' => 'Category COA',     'icon' => 'fa-tags',       'path' => 'module/AP/master-coa-category1.php', 'doc' => null],
+            'master-coa'           => ['title' => 'Chart Of Account', 'icon' => 'fa-list-ol',    'path' => 'module/AP/master-coa.php',           'doc' => null],
+            'master-costcenter'    => ['title' => 'Cost Center',      'icon' => 'fa-building-o', 'path' => 'module/AP/master-costcenter.php',     'doc' => null],
+            'master-profit-center' => ['title' => 'Profit Center',    'icon' => 'fa-sitemap',    'path' => 'module/AP/master-profit-center.php',  'doc' => null],
+            'master-bank'          => ['title' => 'Bank',             'icon' => 'fa-bank',       'path' => 'module/AP/master-bank.php',           'doc' => null],
+            'mapping-memo' => [
+                'title' => 'Mapping Memo', 'icon' => 'fa-random', 'path' => 'module/AP/master-mapping-memo.php',
+                'doc' => [
+                    'summary' => 'Master mapping COA untuk memo EXIM - menentukan COA debit, COA kredit, Cost Center, dan Profit Center yang dipakai jurnal memo, berdasarkan kombinasi kategori / sub-kategori / jenis transaksi / ditagihkan / item. Sejak Desember 2026 mapping dipisah <b>PER TAHUN</b> lewat kolom <code>memo_mapping_v2.tahun</code>.',
+                    'purpose' => 'Memo EXIM tidak memilih COA sendiri. COA-nya dicarikan dari tabel ini memakai kunci: <code>id_ctg</code> + <code>id_sub_ctg</code> + <code>jns_trans</code> + <code>ditagihkan</code> + <code>id_item</code> + <code>profit_center</code>. Halaman ini tempat mapping itu dilihat, ditambah, dan dihapus. Mulai 2027 bagan akun berubah (beban impor pindah dari 5.73.xx ke 6.13.xx), karena itu tabelnya diberi kolom tahun supaya memo lama tetap memakai COA tahun pembuatannya.',
+                    'variants' => [
+                        ['name' => 'EXPORT', 'icon' => 'fa-ship',      'desc' => 'Mapping untuk memo jenis transaksi EXPORT.'],
+                        ['name' => 'IMPORT', 'icon' => 'fa-anchor',    'desc' => 'Mapping untuk memo jenis transaksi IMPORT - jenis dengan baris paling banyak.'],
+                        ['name' => 'LOKAL',  'icon' => 'fa-truck',     'desc' => 'Mapping untuk memo jenis transaksi LOKAL. Perhatikan ejaannya LOKAL, bukan Local.'],
+                    ],
+                    'flow' => [
+                        ['title' => 'Pilih Year, Category, Status', 'desc' => 'Dropdown <b>Year</b> menentukan tahun mapping yang dilihat - isinya tahun yang sudah punya data, ditambah tahun berjalan dan tahun depan supaya mapping tahun baru bisa dimulai. Standarnya tahun berjalan.'],
+                        ['title' => 'Daftar sub-kategori', 'desc' => 'Tabel menampilkan seluruh sub-kategori memo. Baris berlatar <b>kuning</b> berarti sub-kategori itu belum punya mapping <b>di tahun yang dipilih</b> - jadi warnanya ikut berubah saat tahunnya diganti.'],
+                        ['title' => 'Tombol show', 'desc' => 'Membuka modal berisi daftar mapping sub-kategori itu untuk tahun terpilih. Tahunnya ditulis di kepala modal supaya tidak tertukar.'],
+                        ['title' => 'Tombol Edit', 'desc' => 'Membuka <code>edit-mapping-memo.php</code> di tab baru, dengan tahun dibawa lewat <code>?tahun_map=</code>. Judul halamannya menampilkan ADD MAPPING COA MEMO - YEAR &lt;tahun&gt;.'],
+                        ['title' => 'Tambah mapping', 'desc' => 'Isi Jenis Transaksi, Ditagihkan, Item, No COA, Profit Center, Cost Center lalu Save. Cost Center diisi lewat <code>getCostCenter.php</code> dan bergantung pada Profit Center yang dipilih. Baris baru disimpan dengan <code>tahun</code> = tahun halaman, dan <code>status = Y</code>.'],
+                        ['title' => 'Hapus mapping', 'desc' => 'Tombol Delete hanya muncul kalau COA mapping itu belum pernah dipakai jurnal memo. Begitu COA-nya sudah ada di <code>tbl_list_journal</code> untuk dokumen MEMO (selain 2.18.02), tombolnya berubah jadi strip.'],
+                    ],
+                    'status_flow' => [
+                        ['label' => 'status = Y (dijurnal otomatis)', 'cls' => 'progress'],
+                        ['label' => 'status = N (COA diisi manual di PV)', 'cls' => 'hold'],
+                    ],
+                    'tables_write' => [
+                        ['name' => 'memo_mapping_v2', 'actions' => ['insert','delete'], 'desc' => 'Satu-satunya tabel yang ditulis halaman ini. Insert lewat <code>insert-mapping-coa.php</code> (sekarang mengisi kolom <code>tahun</code>), delete lewat <code>hapus-mapping-coa.php</code> berdasarkan <code>id</code>. Tidak ada fitur ubah - mapping salah dihapus lalu dibuat lagi.'],
+                    ],
+                    'tables_read' => [
+                        ['name' => 'master_memo_ctg',    'desc' => 'Master kategori memo.'],
+                        ['name' => 'master_memo_subctg', 'desc' => 'Master sub-kategori memo - inilah daftar baris di tabel utama.'],
+                        ['name' => 'master_memo_item',   'desc' => 'Master item memo (9 item: Bahan Baku, Bahan Pembantu, Mesin, Spareparts, Finished Good, Sample, Majun, Jasa Layanan, Peralatan Kantor).'],
+                        ['name' => 'mastercoa_v2',       'desc' => 'Master Chart of Accounts - sumber dropdown No COA.'],
+                        ['name' => 'b_master_cc',        'desc' => 'Master Cost Center.'],
+                        ['name' => 'master_pc',          'desc' => 'Master Profit Center (NAG / NAK) - di-join ke kolom <code>profit_center</code> untuk menampilkan namanya.'],
+                        ['name' => 'tbl_list_journal',   'desc' => 'Dibaca hanya untuk memutuskan apakah tombol Delete boleh tampil.'],
+                    ],
+                    'notes' => [
+                        'MAPPING DIPISAH PER TAHUN - INI ATURAN UTAMANYA. Kolom <code>memo_mapping_v2.tahun</code>. SETIAP query ke tabel ini wajib menyebut tahunnya, kalau tidak hasilnya adalah gabungan semua tahun. Pembantunya <code>memo_mapping_tahun.php</code>: <code>memoMappingTahun()</code> membaca <code>tahun_map</code> dari POST lalu GET dan jatuh ke tahun berjalan kalau tidak ada atau tidak valid (hasilnya selalu angka, jadi aman dari injeksi), dan <code>memoMappingDaftarTahun()</code> mengisi dropdown-nya.',
+                        'DUA ATURAN TAHUN YANG BERBEDA, JANGAN DITUKAR. Halaman master memakai tahun yang DIPILIH user. Sisi transaksi (<code>inc_memo_detail_rows_exim.php</code>, dipakai Create PV EXIM) memakai tahun DOKUMEN yaitu <code>year(memo_h.tgl_memo)</code> - memo 2026 harus tetap memakai mapping 2026 walaupun dibuatkan PV di 2027.',
+                        'BENTUK DATA 2027 SANGAT BERBEDA DARI 2026. Mapping 2027 adalah perkalian penuh: 227 sub-kategori x 9 item x 2 ditagihkan x 3 jenis transaksi x 2 profit center = 24.516 baris. Mapping 2026 hanya 2.377 baris, dan 726 di antaranya <code>id_item</code> NULL alias berlaku untuk semua item. Jadi jangan berasumsi satu kombinasi selalu punya tepat satu baris.',
+                        'NAK ITU BARIS SENDIRI, BUKAN KOLOM. Kolom <code>id_cc_nak</code> dan <code>cc_name_nak</code> ada di tabel tetapi KOSONG di seluruh baris (2026 maupun 2027) dan tidak dipakai oleh satu berkas pun. Profit center NAK diwakili baris tersendiri dengan <code>profit_center = NAK</code> dan Cost Center NAK-nya di kolom <code>id_cc</code> biasa. Jangan mencoba menghidupkan kedua kolom itu.',
+                        'KURUNG DI KLAUSA OR ITU WAJIB. <code>inc_memo_detail_rows_exim.php</code> punya syarat join berbentuk <code>A and B and C and D or map.id_item = a.id_item</code>. Di SQL, AND lebih kuat daripada OR, jadi tanpa kurung cabang OR melepas SEMUA syarat lain - termasuk syarat tahun yang baru ditambahkan. Karena itu bagian OR-nya sekarang dibungkus kurung. Isi OR-nya sendiri SENGAJA dibiarkan apa adanya supaya hasil untuk data lama tidak berubah, dan itu sudah diuji: memo 2026 keluar 5.051 baris / 724 memo, sama persis sebelum dan sesudah perubahan.',
+                        '<code>map.status != Y</code> DI inc_memo_detail_rows_exim.php BUKAN SALAH TANDA - JANGAN DIBALIK. Yang berstatus N hanya 24 baris, semuanya sub-kategori 39 (PPN Bahan Baku) dan 94 (PDRI) dengan <code>no_coa</code> NULL. Artinya memo itu memang tidak dijurnal otomatis dan COA-nya diisi manual di form Payment Voucher. Cabang itu justru bertugas memunculkan baris yang perlu diisi manual - semua 5.051 baris hasilnya memang ber-COA kosong. Membaliknya jadi <code>= Y</code> akan mengubah perilaku form PV.',
+                        'LUBANG DATA DI MAPPING 2027 YANG PERLU DIISI ACCOUNTING. Sub-kategori 39 (PPN Bahan Baku) dan 94 (PDRI) belum ada sama sekali di mapping 2027 padahal masih dipakai memo. Sub-kategori 180 (SURAT PENETAPAN PABEAN/SPP) dan 202 (DEDUCTION OF WHT 23) ada di 2026 tetapi hilang di 2027. Selain itu mapping 2027 hanya mengenal <code>id_item</code> 1 sampai 9, sedangkan banyak memo ber-<code>id_item</code> = 0. Ini urusan data, jangan ditambal di kode.',
+                        'DROPDOWN JENIS TRANSAKSI DAN DITAGIHKAN DI HALAMAN EDIT SENGAJA TIDAK DIFILTER TAHUN. Keduanya hanya daftar nilai yang mungkin. Kalau difilter tahun, maka tahun baru yang datanya masih kosong tidak akan punya pilihan sama sekali sehingga mapping tahun itu tidak bisa dimulai.',
+                        'DI LUAR ap_dev tabel ini juga dipakai <code>erp/pages/shp/approve_memo.php</code> (pembuat jurnal memo yang sebenarnya), <code>konfirmasi_memo.php</code>, <code>ajax_modal_memo.php</code>, dan folder <code>ap</code>. Menurut user (9 Des 2026) sisi-sisi itu sudah diperbaiki sendiri, jadi perubahan tahun di ap_dev ini TIDAK menyentuh keduanya.',
+                    ],
+                ],
+            ],
+        ],
+    ],
     'cash' => [
         'title' => 'Cash',
         'icon'  => 'fa-money',

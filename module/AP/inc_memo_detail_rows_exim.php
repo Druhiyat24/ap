@@ -21,8 +21,14 @@ if ($no_journal != null) {
            left join master_memo_item it on it.id = a.id_item
            left join master_pc pc on pc.kode_pc = a.profit_center
            inner join tbl_pv_memo_temp mtemp on mtemp.no_memo = a.nm_memo
-           left join memo_mapping_v2 map on map.id_ctg = mdet.id_ctg and map.id_sub_ctg = mdet.id_sub_ctg and
-           map.jns_trans = a.jns_trans and map.ditagihkan = a.ditagihkan or map.id_item = a.id_item
+           /* Mapping memo dipisah per tahun - lihat memo_mapping_v2.tahun.
+              Memo lama WAJIB memakai mapping tahun memonya sendiri, bukan tahun berjalan.
+              Kurung di sekitar OR itu WAJIB: tanpa kurung, cabang 'or map.id_item'
+              melepas semua syarat lain, termasuk tahunnya. Isi OR-nya sendiri
+              dibiarkan apa adanya supaya hasil untuk data lama tidak berubah. */
+           left join memo_mapping_v2 map on map.tahun = year(a.tgl_memo) and (
+           map.id_ctg = mdet.id_ctg and map.id_sub_ctg = mdet.id_sub_ctg and
+           map.jns_trans = a.jns_trans and map.ditagihkan = a.ditagihkan or map.id_item = a.id_item )
            where mdet.cancel = 'N' and map.status != 'Y' and mtemp.user = '$user'
            GROUP BY mdet.id order by mdet.id_h) a GROUP BY nm_memo,nm_ctg,nm_sub_ctg",$conn1);
 }

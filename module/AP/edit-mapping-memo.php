@@ -1,11 +1,18 @@
 <?php include '../header.php' ?>
+<?php
+/* Mapping memo dipisah per tahun - lihat memo_mapping_tahun.php.
+   Tahunnya datang dari tombol Edit di master-mapping-memo.php. */
+require_once __DIR__ . "/memo_mapping_tahun.php";
+$th_map = memoMappingTahun();
+?>
 
 <!-- MAIN -->
 <div class="col p-4">
-    <h2 class="text-center">ADD MAPPING COA MEMO</h2>
+    <h2 class="text-center">ADD MAPPING COA MEMO - YEAR <?php echo $th_map; ?></h2>
     <div class="box">
         <div class="box header">
             <form id="form-data" method="post">
+                <input type="hidden" id="tahun_map" name="tahun_map" value="<?php echo $th_map; ?>">
                 <div class="form-row">
                     <div class="col-md-3 mb-3">            
                         <label for="pajak" class="col-form-label" style="width: 150px;"><b>Category Name</b></label>
@@ -39,6 +46,8 @@
                             if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                                 $jns_trans = isset($_POST['jns_trans']) ? $_POST['jns_trans']: null;
                             }                 
+                            /* Sengaja TIDAK difilter tahun: ini daftar nilai yang mungkin,
+                               kalau difilter maka tahun baru yang masih kosong tak punya pilihan. */
                             $sql = mysqli_query($conn1,"select DISTINCT jns_trans from memo_mapping_v2 where jns_trans != ''");
                             while ($row = mysqli_fetch_array($sql)) {
                                 $isi = $row['jns_trans'];
@@ -154,7 +163,7 @@
 
                     <div class="col-md-2 mb-3" style="margin-top: 35px;">
                         <button type="button" style="border-radius: 6px" class="btn-outline-primary btn-sm" name="simpan" id="simpan"><span class="fa fa-floppy-o"></span> Save</button>                
-                        <button type="button" style="border-radius: 6px" class="btn-outline-danger btn-sm" name="batal" id="batal" onclick="location.href='master-mapping-memo.php'"><span class="fa fa-angle-double-left"></span> Back</button>
+                        <button type="button" style="border-radius: 6px" class="btn-outline-danger btn-sm" name="batal" id="batal" onclick="location.href='master-mapping-memo.php?tahun_map=<?php echo $th_map; ?>'"><span class="fa fa-angle-double-left"></span> Back</button>
                     </div>
 
                 </div>
@@ -193,7 +202,7 @@
                         $date_now = date("Y-m-d");  
                         $id_sub = base64_decode($_GET['id_sub']);              
 
-                        $sql = mysqli_query($conn2,"select a.id,jns_trans,ditagihkan,id_ctg,nm_ctg,id_sub_ctg,nm_sub_ctg,id_item,item_name,no_coa,nama_coa,id_cc,cc_name,nama_pc from memo_mapping_v2 a inner join master_pc b on b.kode_pc = a.profit_center where id_sub_ctg = '$id_sub'");
+                        $sql = mysqli_query($conn2,"select a.id,jns_trans,ditagihkan,id_ctg,nm_ctg,id_sub_ctg,nm_sub_ctg,id_item,item_name,no_coa,nama_coa,id_cc,cc_name,nama_pc from memo_mapping_v2 a inner join master_pc b on b.kode_pc = a.profit_center where id_sub_ctg = '$id_sub' and a.tahun = '$th_map'");
 
                         $no = 1;
                         while($row = mysqli_fetch_array($sql)){
@@ -403,11 +412,12 @@ function addListener(elm,index){
 <script type="text/javascript">
     function datamapping(){
         var id_sub_ctg = document.getElementById('id_sub_ctg').value;
+        var tahun_map = document.getElementById('tahun_map').value;
 
         $.ajax({
             type : 'post',
             url : 'datamappingmemo.php',
-            data : {'id_sub_ctg': id_sub_ctg},
+            data : {'id_sub_ctg': id_sub_ctg, 'tahun_map': tahun_map},
             success : function(data){
     $('#data_mapping').html(data); //menampilkan data ke dalam modal
 }
@@ -465,6 +475,7 @@ function addListener(elm,index){
         var no_coa = document.getElementById('no_coa').value;
         var no_cc = document.getElementById('no_cc').value; 
         var h_profit_center = document.getElementById('h_profit_center').value;       
+        var tahun_map = document.getElementById('tahun_map').value;
         // var type_co = $('select[name=nama_type] option').filter(':selected').val();
         var create_user = '<?php echo $user; ?>';
 
@@ -472,7 +483,7 @@ function addListener(elm,index){
             $.ajax({
                 type:'POST',
                 url:'insert-mapping-coa.php',
-                data: {'id_ctg':id_ctg, 'nm_ctg':nm_ctg, 'id_sub_ctg':id_sub_ctg, 'nm_sub_ctg':nm_sub_ctg,'jns_trans':jns_trans, 'ditagihkan':ditagihkan, 'id_item':id_item, 'no_coa':no_coa, 'no_cc':no_cc, 'h_profit_center': h_profit_center},
+                data: {'id_ctg':id_ctg, 'nm_ctg':nm_ctg, 'id_sub_ctg':id_sub_ctg, 'nm_sub_ctg':nm_sub_ctg,'jns_trans':jns_trans, 'ditagihkan':ditagihkan, 'id_item':id_item, 'no_coa':no_coa, 'no_cc':no_cc, 'h_profit_center': h_profit_center, 'tahun_map': tahun_map},
                 cache: 'false',
                 close: function(e){
                     e.preventDefault();

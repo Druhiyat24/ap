@@ -1,5 +1,8 @@
 <?php
 include '../../conn/conn.php';
+require_once __DIR__ . "/memo_mapping_tahun.php";
+/* Tahun mapping dikirim halaman master/edit lewat POST tahun_map. */
+$th_map = memoMappingTahun();
 $sub = 0;
 $tax = 0;
 $total = 0; 
@@ -8,7 +11,7 @@ $rate = 0;
 $eqv_idr = 0;
 $id_sub_ctg = isset($_POST['id_sub_ctg']) ? $_POST['id_sub_ctg']: null;
 
-    $sql = mysqli_query($conn1,"select a.id,jns_trans,ditagihkan,id_ctg,nm_ctg,id_sub_ctg,nm_sub_ctg,id_item,item_name,no_coa,nama_coa,id_cc,cc_name, nama_pc from memo_mapping_v2 a inner join master_pc b on b.kode_pc = a.profit_center where id_sub_ctg = '$id_sub_ctg'");
+    $sql = mysqli_query($conn1,"select a.id,jns_trans,ditagihkan,id_ctg,nm_ctg,id_sub_ctg,nm_sub_ctg,id_item,item_name,no_coa,nama_coa,id_cc,cc_name, nama_pc from memo_mapping_v2 a inner join master_pc b on b.kode_pc = a.profit_center where id_sub_ctg = '$id_sub_ctg' and a.tahun = '$th_map'");
   
     $table = ' ';
     $no = 1;

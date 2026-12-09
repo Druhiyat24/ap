@@ -1,5 +1,8 @@
 <?php
 include '../../conn/conn.php';
+require_once __DIR__ . "/memo_mapping_tahun.php";
+/* Tahun mapping dikirim halaman master/edit lewat POST tahun_map. */
+$th_map = memoMappingTahun();
 ini_set('date.timezone', 'Asia/Jakarta');
 
 $id_ctg = $_POST['id_ctg'];
@@ -28,9 +31,9 @@ $sqlz = mysqli_query($conn1,"select id,item_name from master_memo_item where akt
 $rowz = mysqli_fetch_array($sqlz);
 $item_name = $rowz['item_name'];
 
-$query = "INSERT INTO memo_mapping_v2 (jns_trans,ditagihkan,id_ctg,nm_ctg,id_sub_ctg,nm_sub_ctg,id_item,item_name,no_coa,nama_coa,no_coa_cre,nama_coa_cre,id_cc,cc_name,keterangan,status, profit_center) 
+$query = "INSERT INTO memo_mapping_v2 (tahun,jns_trans,ditagihkan,id_ctg,nm_ctg,id_sub_ctg,nm_sub_ctg,id_item,item_name,no_coa,nama_coa,no_coa_cre,nama_coa_cre,id_cc,cc_name,keterangan,status, profit_center) 
 VALUES 
-	('$jns_trans', '$ditagihkan', '$id_ctg', '$nm_ctg', '$id_sub_ctg', '$nm_sub_ctg','$id_item','$item_name','$no_coa','$nama_coa','$no_coa_cre','$nama_coa_cre','$no_cc','$cc_name','$keterangan','Y','$h_profit_center')";
+	('$th_map', '$jns_trans', '$ditagihkan', '$id_ctg', '$nm_ctg', '$id_sub_ctg', '$nm_sub_ctg','$id_item','$item_name','$no_coa','$nama_coa','$no_coa_cre','$nama_coa_cre','$no_cc','$cc_name','$keterangan','Y','$h_profit_center')";
 
 $execute = mysqli_query($conn2,$query);
 

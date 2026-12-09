@@ -1,4 +1,10 @@
 <?php include '../header.php' ?>
+<?php
+/* Mapping memo dipisah per tahun - lihat memo_mapping_tahun.php.
+   Semua query memo_mapping_v2 di halaman ini WAJIB menyebut $th_map. */
+require_once __DIR__ . "/memo_mapping_tahun.php";
+$th_map = memoMappingTahun();
+?>
 
     <!-- MAIN -->
     <div class="col p-4">
@@ -32,6 +38,18 @@
                 </div>
 
                 <div class="col-md-2 app-kol-pendek">
+            <label for="tahun_map"><b>Year</b></label>
+              <select class="form-control selectpicker" name="tahun_map" id="tahun_map" data-dropup-auto="false" data-live-search="true">
+                <?php
+                foreach (memoMappingDaftarTahun($conn1) as $t_opsi) {
+                    $pilih = ($t_opsi == $th_map) ? ' selected="selected"' : '';
+                    echo '<option value="'.$t_opsi.'"'.$pilih.'>'.$t_opsi.'</option>';
+                }
+                ?>
+                </select>
+                </div>
+
+                <div class="col-md-2 app-kol-pendek">
             <label for="status"><b>Status</b></label>            
               <select class="form-control selectpicker" name="status" id="status" data-dropup-auto="false" data-live-search="true">
                 <option value="ALL" selected="true">ALL</option>                                                
@@ -40,7 +58,7 @@
                 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 $status = isset($_POST['status']) ? $_POST['status']: null;
                 }                 
-                $sql = mysqli_query($conn1,"select DISTINCT ditagihkan status, if(ditagihkan = 'Y','Mapping','Not Mapping') stat_name from memo_mapping_v2 where ditagihkan != ''");
+                $sql = mysqli_query($conn1,"select DISTINCT ditagihkan status, if(ditagihkan = 'Y','Mapping','Not Mapping') stat_name from memo_mapping_v2 where ditagihkan != '' and tahun = '$th_map'");
                 while ($row = mysqli_fetch_array($sql)) {
                     $isi = $row['status'];
                     $tampil = $row['stat_name'];
@@ -143,18 +161,18 @@
     $status = isset($_POST['status']) ? $_POST['status']: null;               
     }
     if($nama_ctg == 'ALL' && $status == 'ALL'){
-        $sql = mysqli_query($conn2,"select a.*,IF(id_sub_map is null,'N','Y') sts_map from (select a.id_ctg,nm_ctg,id_sub_ctg,upper(nm_sub_ctg) nm_sub_ctg from master_memo_ctg a inner join master_memo_subctg b on b.id_ctg = a.id_ctg order by id_ctg asc) a left join (select id_sub_ctg id_sub_map from memo_mapping_v2 GROUP BY id_sub_ctg) b on b.id_sub_map = a.id_sub_ctg");
+        $sql = mysqli_query($conn2,"select a.*,IF(id_sub_map is null,'N','Y') sts_map from (select a.id_ctg,nm_ctg,id_sub_ctg,upper(nm_sub_ctg) nm_sub_ctg from master_memo_ctg a inner join master_memo_subctg b on b.id_ctg = a.id_ctg order by id_ctg asc) a left join (select id_sub_ctg id_sub_map from memo_mapping_v2 where tahun = '$th_map' GROUP BY id_sub_ctg) b on b.id_sub_map = a.id_sub_ctg");
     }elseif($nama_ctg == 'ALL' && $status != 'ALL'){
-        $sql = mysqli_query($conn2,"select * from (select a.*,IF(id_sub_map is null,'N','Y') sts_map from (select a.id_ctg,nm_ctg,id_sub_ctg,upper(nm_sub_ctg) nm_sub_ctg from master_memo_ctg a inner join master_memo_subctg b on b.id_ctg = a.id_ctg order by id_ctg asc) a left join (select id_sub_ctg id_sub_map from memo_mapping_v2 GROUP BY id_sub_ctg) b on b.id_sub_map = a.id_sub_ctg) a where sts_map = '$status'");
+        $sql = mysqli_query($conn2,"select * from (select a.*,IF(id_sub_map is null,'N','Y') sts_map from (select a.id_ctg,nm_ctg,id_sub_ctg,upper(nm_sub_ctg) nm_sub_ctg from master_memo_ctg a inner join master_memo_subctg b on b.id_ctg = a.id_ctg order by id_ctg asc) a left join (select id_sub_ctg id_sub_map from memo_mapping_v2 where tahun = '$th_map' GROUP BY id_sub_ctg) b on b.id_sub_map = a.id_sub_ctg) a where sts_map = '$status'");
     }elseif($nama_ctg == 'ALL' && $status != 'ALL'){
-        $sql = mysqli_query($conn2,"select * from (select a.*,IF(id_sub_map is null,'N','Y') sts_map from (select a.id_ctg,nm_ctg,id_sub_ctg,upper(nm_sub_ctg) nm_sub_ctg from master_memo_ctg a inner join master_memo_subctg b on b.id_ctg = a.id_ctg where a.id_ctg = '$nama_ctg' order by id_ctg asc) a left join (select id_sub_ctg id_sub_map from memo_mapping_v2 GROUP BY id_sub_ctg) b on b.id_sub_map = a.id_sub_ctg) a");
+        $sql = mysqli_query($conn2,"select * from (select a.*,IF(id_sub_map is null,'N','Y') sts_map from (select a.id_ctg,nm_ctg,id_sub_ctg,upper(nm_sub_ctg) nm_sub_ctg from master_memo_ctg a inner join master_memo_subctg b on b.id_ctg = a.id_ctg where a.id_ctg = '$nama_ctg' order by id_ctg asc) a left join (select id_sub_ctg id_sub_map from memo_mapping_v2 where tahun = '$th_map' GROUP BY id_sub_ctg) b on b.id_sub_map = a.id_sub_ctg) a");
     }else{
-        $sql = mysqli_query($conn2,"select * from (select a.*,IF(id_sub_map is null,'N','Y') sts_map from (select a.id_ctg,nm_ctg,id_sub_ctg,upper(nm_sub_ctg) nm_sub_ctg from master_memo_ctg a inner join master_memo_subctg b on b.id_ctg = a.id_ctg where a.id_ctg = '$nama_ctg' order by id_ctg asc) a left join (select id_sub_ctg id_sub_map from memo_mapping_v2 GROUP BY id_sub_ctg) b on b.id_sub_map = a.id_sub_ctg) a where sts_map = '$status'");
+        $sql = mysqli_query($conn2,"select * from (select a.*,IF(id_sub_map is null,'N','Y') sts_map from (select a.id_ctg,nm_ctg,id_sub_ctg,upper(nm_sub_ctg) nm_sub_ctg from master_memo_ctg a inner join master_memo_subctg b on b.id_ctg = a.id_ctg where a.id_ctg = '$nama_ctg' order by id_ctg asc) a left join (select id_sub_ctg id_sub_map from memo_mapping_v2 where tahun = '$th_map' GROUP BY id_sub_ctg) b on b.id_sub_map = a.id_sub_ctg) a where sts_map = '$status'");
     }
 $trcol = '';
     while($row = mysqli_fetch_array($sql)){
         $idctg = $row['id_sub_ctg'];
-        $query2 = mysqli_query($conn2,"select * from memo_mapping_v2 where id_sub_ctg = '$idctg' GROUP BY id_sub_ctg");
+        $query2 = mysqli_query($conn2,"select * from memo_mapping_v2 where id_sub_ctg = '$idctg' and tahun = '$th_map' GROUP BY id_sub_ctg");
 
             $cek_data = mysqli_fetch_array($query2);
             $id_map = isset($cek_data['id']) ?  $cek_data['id'] : 0;
@@ -178,8 +196,8 @@ $trcol = '';
             // $app = $rs['ap_apprv_lp'];
 
             echo '<td '.$trcol.' width="100px;" style="font-size:12px;text-align:center;">';
-                echo '<button style="border-radius: 6px" type="button" class="btn-xs btn-info" onclick="showdetail('.$row['id_sub_ctg'].')"><i class="fa fa-info-circle" aria-hidden="true"></i> show</button>
-                <a a href="edit-mapping-memo.php?id_sub='.base64_encode($row['id_sub_ctg']).'" target="_blank"><button style="border-radius: 6px" type="button" class="btn-xs btn-danger"><i class="fa fa-pencil-square" aria-hidden="true"> Edit</i></button></a>';                                                 
+                echo '<button style="border-radius: 6px" type="button" class="btn-xs btn-info" onclick="showdetail('.$row['id_sub_ctg'].','.$th_map.')"><i class="fa fa-info-circle" aria-hidden="true"></i> show</button>
+                <a a href="edit-mapping-memo.php?id_sub='.base64_encode($row['id_sub_ctg']).'&tahun_map='.$th_map.'" target="_blank"><button style="border-radius: 6px" type="button" class="btn-xs btn-danger"><i class="fa fa-pencil-square" aria-hidden="true"> Edit</i></button></a>';                                                 
             echo '</td>';
             echo '</tr>';
 }?>
@@ -265,14 +283,14 @@ function SidebarCollapse () {
 });
 </script>
 <script type="text/javascript">
-function showdetail(id_sub){
+function showdetail(id_sub, tahun_map){
     var id_sub = id_sub;
     $('#mymodal').modal('show');
     
     $.ajax({
     type : 'post',
     url : 'ajaxmappingmemo.php',
-    data : {'id_sub': id_sub},
+    data : {'id_sub': id_sub, 'tahun_map': tahun_map},
     success : function(data){
     $('#details').html(data); //menampilkan data ke dalam modal
         }
