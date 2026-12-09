@@ -1,4 +1,5 @@
 <?php include '../header.php' ?>
+<?php require_once __DIR__ . "/pabean_functions.php"; ?>
 
 <style type="text/css">
     label {
@@ -71,7 +72,7 @@
     $start_date = isset($_POST['start_date']) ? $_POST['start_date'] : null;
     $end_date = isset($_POST['end_date']) ? $_POST['end_date'] : null;
 
-    echo '<a style="padding-right: 10px;" target="_blank" href="ekspor_ca_fabric_trx_in_new.php?start_date='.$start_date.' && end_date='.$end_date.'"><button type="button" class="btn btn-success ml-2" style= "margin-top: 30px;"><i class="fa fa-file-excel-o" aria-hidden="true" style="padding-right: 10px; padding-left: 5px;font-size: 1rem;color: #fff;text-shadow: 1px 1px 1px #000"> Excel</i></button></a>';
+    echo '<a style="padding-right: 10px;" target="_blank" onclick="this.href = swalEksporMulai(this.href)" href="ekspor_ca_fabric_trx_in_new.php?start_date='.$start_date.' && end_date='.$end_date.'"><button type="button" class="btn btn-success ml-2" style= "margin-top: 30px;"><i class="fa fa-file-excel-o" aria-hidden="true" style="padding-right: 10px; padding-left: 5px;font-size: 1rem;color: #fff;text-shadow: 1px 1px 1px #000"> Excel</i></button></a>';
 
     ?>     
 
@@ -191,10 +192,10 @@
                 <td style="text-align : left;" value = "'.$row2['size'].'">'.$row2['size'].'</td>
                 <td style="text-align : left;" value = "'.$row2['no_invoice'].'">'.$row2['no_invoice'].'</td>
                 <td style="text-align : left;" value = "'.$row2['type_bc'].'">'.$row2['type_bc'].'</td>
-                <td style="text-align : left;" value = "'.$row2['no_aju'].'">'.$row2['no_aju'].'</td>
-                <td style="width: 100px;" value = "'.$row2['tgl_aju'].'">'.date("Y-m-d",strtotime($row2['tgl_aju'])).'</td>
-                <td style="text-align : left;" value = "'.$row2['no_daftar'].'">'.$row2['no_daftar'].'</td>
-                <td style="width: 100px;" value = "'.$row2['tgl_daftar'].'">'.date("Y-m-d",strtotime($row2['tgl_daftar'])).'</td>
+                <td style="text-align : left;" value = "'.caNoPabean($row2['no_aju']).'">'.caNoPabean($row2['no_aju']).'</td>
+                <td style="width: 100px;" value = "'.caTglPabean($row2['no_aju'], $row2['tgl_aju'], "Y-m-d").'">'.caTglPabean($row2['no_aju'], $row2['tgl_aju'], "Y-m-d").'</td>
+                <td style="text-align : left;" value = "'.caNoPabean($row2['no_daftar']).'">'.caNoPabean($row2['no_daftar']).'</td>
+                <td style="width: 100px;" value = "'.caTglPabean($row2['no_daftar'], $row2['tgl_daftar'], "Y-m-d").'">'.caTglPabean($row2['no_daftar'], $row2['tgl_daftar'], "Y-m-d").'</td>
                 <td style="text-align : left;" value = "'.$row2['supplier'].'">'.$row2['supplier'].'</td>
                 <td style="text-align : left;" value = "'.$row2['no_po'].'">'.$row2['no_po'].'</td>
                 <td style="text-align : left;" value = "'.$row2['tipe_com'].'">'.$row2['tipe_com'].'</td>
@@ -333,12 +334,23 @@ function SidebarCollapse () {
 </script>
 <script>
     $(document).ready(function() {
+        /* scrollX SENGAJA dimatikan lagi (9 Des 2026).
+           Sempat dinyalakan supaya kotak Search & nomor paging tidak ikut
+           bergeser, tapi tampilannya rusak: kepala tabel tidak sejajar lagi
+           dengan isinya. Sebabnya dua, dan yang kedua tidak bisa diakali
+           lewat setelan DataTables saja:
+             1. autoWidth false - scrollX butuh pengukuran lebar kolom;
+             2. jumlah sel <tfoot> tidak sama dengan jumlah kolom
+                (10 lawan 40 di sini), padahal scrollX membuat tabel kaki
+                terpisah yang harus punya kolom sama persis.
+           Dikembalikan dulu ke tampilan semula yang sudah rapi; perbaikan
+           Search/paging menunggu <tfoot>-nya dibereskan lebih dulu. */
         $('#mytable').DataTable({
             paging: true,
             searching: true,
             info: true,
             autoWidth: false,
-            scrollX: false 
+            scrollX: false
         });
 
         $("[data-toggle=tooltip]").tooltip();
@@ -423,6 +435,8 @@ function SidebarCollapse () {
 <!--<script src="//netdna.bootstrapcdn.com/bootstrap/3.2.0/js/bootstrap.min.js"></script>
     <script src="//code.jquery.com/jquery-1.11.1.min.js"></script>-->
 
+<?php /* SweetAlert loading untuk tombol Excel - 9 Des 2026 */
+      include 'inc_swal_ekspor.php'; ?>
 </body>
 
 </html>
