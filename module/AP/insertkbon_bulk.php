@@ -85,13 +85,16 @@ foreach ($items as $i => $it) {
     $rb = pv_reg_save_bpb($conn1, $conn2);
     if (empty($rb['ok'])) {
         $failed[] = ($it['no_bpb'] ?? '') !== '' ? $it['no_bpb'] : (($it['no_bppb'] ?? '') !== '' ? $it['no_bppb'] : ('#' . ($i + 1)));
+        // Pesan spesifik baris pertama yang gagal (mis. kategori COA kosong)
+        // lebih berguna daripada "N baris gagal disimpan".
+        if (!isset($failed_msg) && !empty($rb['msg'])) { $failed_msg = $rb['msg']; }
     }
 }
 
 if (!empty($failed)) {
     mysqli_rollback($conn2);
     pv_bulk_out(['ok' => false, 'failed' => $failed,
-        'msg' => count($failed) . ' baris gagal disimpan. SEMUA dibatalkan (rollback) — tidak ada yang tersimpan.']);
+        'msg' => $failed_msg ?? (count($failed) . ' baris gagal disimpan. SEMUA dibatalkan (rollback) — tidak ada yang tersimpan.')]);
     exit;
 }
 

@@ -1,6 +1,7 @@
 <?php
 include '../../conn/conn.php';
 require_once __DIR__ . '/bpb_docinfo_guard.php';
+require_once __DIR__ . '/pv_coa_kategori.php';
 ini_set('date.timezone', 'Asia/Jakarta');
 ini_set('max_execution_time', 0);
 ini_set('memory_limit', '4096M');
@@ -218,6 +219,8 @@ if ($dup_kbon != null && $dup_bpb == $no_bpb) {
 		$idr_tax = $sum_tax * $rate;
 		$idr_ttl_ro = $ttl_ro * $rate;
 
+		$__ktg = pv_coa_kategori_rusak($cus_ctg, $mattype, $matclass, $n_code_category, ($no_bpb !== '' ? $no_bpb : $no_bppb));
+		if ($__ktg !== '') { http_response_code(400); echo $__ktg; exit; }
 		$sqlcoa = mysqli_query($conn1,"SELECT no_coa, nama_coa from mastercoa_v2 where cus_ctg like '%$cus_ctg%' and mattype like '%$mattype%' and matclass like '%$matclass%' and n_code_category like '%$n_code_category%' and inv_type like '%bpb_credit%' Limit 1");
 		$rowcoa = mysqli_fetch_array($sqlcoa);
 		$no_coa_deb = $rowcoa['no_coa'];
@@ -372,6 +375,8 @@ if ($dup_kbon != null && $dup_bpb == $no_bpb) {
 
 
 
+		$__ktg = pv_coa_kategori_rusak($cus_ctg, $mattype, $matclass, $n_code_category, ($no_bpb !== '' ? $no_bpb : $no_bppb));
+		if ($__ktg !== '') { http_response_code(400); echo $__ktg; exit; }
 		$sqlcoa = mysqli_query($conn1,"SELECT no_coa, nama_coa from mastercoa_v2 where cus_ctg like '%$cus_ctg%' and mattype like '%$mattype%' and matclass like '%$matclass%' and n_code_category like '%$n_code_category%' and inv_type like '%bpb_credit%' Limit 1");
 		$rowcoa = mysqli_fetch_array($sqlcoa);
 		$no_coa_deb = $rowcoa['no_coa'];

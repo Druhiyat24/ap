@@ -1,6 +1,7 @@
 <?php
 include '../../conn/conn.php';
 require_once __DIR__ . '/bpb_docinfo_guard.php';
+require_once __DIR__ . '/pv_coa_kategori.php';
 ini_set('date.timezone', 'Asia/Jakarta');
 
 // Semua nilai uang dari form bisa kosong ("") / berkoma -> bikin float dulu supaya
@@ -45,6 +46,10 @@ $mattype = $_POST['mattype'];
 $matclass = $_POST['matclass'];
 $n_code_category = $_POST['n_code_category'];
 $cus_ctg = $_POST['cus_ctg'];
+
+// Penjaga COA: kategori kosong -> LIKE '%%' cocok semua baris -> COA KAIN.
+$__ktg = pv_coa_kategori_rusak($cus_ctg, $mattype, $matclass, $n_code_category, 'Utang Usaha');
+if ($__ktg !== '') { http_response_code(400); echo $__ktg; exit; }
 $profit_center = $_POST['profit_center'];
 
 // Field baru (disamakan dengan create): Koreksi PPN/PPh, IR Number, Supplier Bank

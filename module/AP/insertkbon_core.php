@@ -12,6 +12,7 @@
 // (2) IR-guard 'return' bukan echo+exit, (3) return ['ok'=>..] untuk deteksi rollback.
 // ============================================================================
 require_once __DIR__ . '/bpb_docinfo_guard.php';
+require_once __DIR__ . '/pv_coa_kategori.php';
 
 if (!function_exists('pv_reg_save_header')) {
 function pv_reg_save_header($conn1, $conn2) {
@@ -57,6 +58,10 @@ $matclass = $_POST['matclass'];
 $n_code_category = $_POST['n_code_category'];
 $cus_ctg = $_POST['cus_ctg'];
 $profit_center = $_POST['profit_center'];
+
+// Penjaga COA: kategori kosong -> LIKE '%%' cocok semua baris -> COA KAIN.
+$__ktg = pv_coa_kategori_rusak($cus_ctg, $mattype, $matclass, $n_code_category, 'Utang Usaha');
+if ($__ktg !== '') { return ['ok' => false, 'msg' => $__ktg]; }
 $ir_number = $_POST['ir_number'];
 $bank_account_raw = isset($_POST['bank_account']) ? $_POST['bank_account'] : '';
 $id_bank_account = ($bank_account_raw !== '' && $bank_account_raw !== '-') ? (int) $bank_account_raw : 'NULL';
@@ -720,6 +725,8 @@ if ($dup_kbon != null && $dup_bpb == $no_bpb) {
 		$idr_tax = $sum_tax * $rate;
 		$idr_ttl_ro = $ttl_ro * $rate;
 
+		$__ktg = pv_coa_kategori_rusak($cus_ctg, $mattype, $matclass, $n_code_category, ($no_bpb !== '' ? $no_bpb : $no_bppb));
+		if ($__ktg !== '') { return ['ok' => false, 'msg' => $__ktg]; }
 		$sqlcoa = mysqli_query($conn1,"SELECT no_coa, nama_coa from mastercoa_v2 where cus_ctg like '%$cus_ctg%' and mattype like '%$mattype%' and matclass like '%$matclass%' and n_code_category like '%$n_code_category%' and inv_type like '%bpb_credit%' Limit 1");
 		$rowcoa = mysqli_fetch_array($sqlcoa);
 		$no_coa_deb = $rowcoa['no_coa'];
@@ -875,6 +882,8 @@ if ($dup_kbon != null && $dup_bpb == $no_bpb) {
 
 
 
+		$__ktg = pv_coa_kategori_rusak($cus_ctg, $mattype, $matclass, $n_code_category, ($no_bpb !== '' ? $no_bpb : $no_bppb));
+		if ($__ktg !== '') { return ['ok' => false, 'msg' => $__ktg]; }
 		$sqlcoa = mysqli_query($conn1,"SELECT no_coa, nama_coa from mastercoa_v2 where cus_ctg like '%$cus_ctg%' and mattype like '%$mattype%' and matclass like '%$matclass%' and n_code_category like '%$n_code_category%' and inv_type like '%bpb_credit%' Limit 1");
 		$rowcoa = mysqli_fetch_array($sqlcoa);
 		$no_coa_deb = $rowcoa['no_coa'];

@@ -36,6 +36,7 @@ ob_start();
 include '../../conn/conn.php';
 require_once __DIR__ . '/bpb_docinfo_guard.php';
 require_once __DIR__ . '/pv_ppn_group_faktur.php';
+require_once __DIR__ . '/pv_coa_kategori.php';
 date_default_timezone_set('Asia/Jakarta');
 ini_set('date.timezone', 'Asia/Jakarta');
 ini_set('max_execution_time', 0);
@@ -122,6 +123,10 @@ $mattype        = $headerData['mattype'] ?? '';
 $matclass       = $headerData['matclass'] ?? '';
 $n_code_category = $headerData['n_code_category'] ?? '';
 $cus_ctg        = $headerData['cus_ctg'] ?? '';
+
+// Penjaga COA: kategori kosong -> LIKE '%%' cocok semua baris -> COA KAIN.
+$__ktg = pv_coa_kategori_rusak($cus_ctg, $mattype, $matclass, $n_code_category, 'Utang Usaha');
+if ($__ktg !== '') { mysqli_rollback($conn2); pv_edit_out(['ok' => false, 'msg' => $__ktg]); exit; }
 $profit_center  = $headerData['profit_center'] ?? '';
 $ir_number      = $headerData['ir_number'] ?? '';
 $bank_account_raw = $headerData['bank_account'] ?? '';
@@ -468,6 +473,8 @@ foreach ($items as $idx => $it) {
         $idr_sub = $sum_dpp * $rate_it;
         $idr_tax = $sum_tax * $rate_it;
 
+        $__ktg = pv_coa_kategori_rusak($it_cusctg, $it_mattype, $it_matclass, $it_ncode, $no_bpb);
+        if ($__ktg !== '') { mysqli_rollback($conn2); pv_edit_out(['ok' => false, 'msg' => $__ktg]); exit; }
         $sqlcoaB = mysqli_query($conn1, "SELECT no_coa, nama_coa from mastercoa_v2 where cus_ctg like '%" . mysqli_real_escape_string($conn1, $it_cusctg) . "%' and mattype like '%" . mysqli_real_escape_string($conn1, $it_mattype) . "%' and matclass like '%" . mysqli_real_escape_string($conn1, $it_matclass) . "%' and n_code_category like '%" . mysqli_real_escape_string($conn1, $it_ncode) . "%' and inv_type like '%bpb_credit%' Limit 1");
         $rowcoaB = $sqlcoaB ? mysqli_fetch_array($sqlcoaB) : null;
         $no_coa_deb = $rowcoaB['no_coa'] ?? '';
@@ -526,6 +533,8 @@ foreach ($items as $idx => $it) {
         $tax_ro     = isset($rowbppb['tax_ro']) ? $rowbppb['tax_ro'] : 0;
         $idr_tax_ro = $tax_ro * $rate_it;
 
+        $__ktg = pv_coa_kategori_rusak($it_cusctg, $it_mattype, $it_matclass, $it_ncode, ($no_bppb !== '' ? $no_bppb : $no_ro));
+        if ($__ktg !== '') { mysqli_rollback($conn2); pv_edit_out(['ok' => false, 'msg' => $__ktg]); exit; }
         $sqlcoaR = mysqli_query($conn1, "SELECT no_coa, nama_coa from mastercoa_v2 where cus_ctg like '%" . mysqli_real_escape_string($conn1, $it_cusctg) . "%' and mattype like '%" . mysqli_real_escape_string($conn1, $it_mattype) . "%' and matclass like '%" . mysqli_real_escape_string($conn1, $it_matclass) . "%' and n_code_category like '%" . mysqli_real_escape_string($conn1, $it_ncode) . "%' and inv_type like '%bpb_credit%' Limit 1");
         $rowcoaR = $sqlcoaR ? mysqli_fetch_array($sqlcoaR) : null;
         $no_coa_debR = $rowcoaR['no_coa'] ?? '';
