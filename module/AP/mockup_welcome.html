@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Mockup - Welcome Page (tanpa dashboard)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: "Segoe UI", Arial, sans-serif; background:#eef2f7; color:#1f2d3d; }
+
+  .alat { padding:14px 18px; background:#fff; border-bottom:1px solid #d8e0ea; position:sticky; top:0; z-index:50; }
+  .alat h1 { margin:0 0 10px; font-size:16px; }
+  .baris { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:8px; }
+  .baris b { font-size:12px; color:#5b6b7f; min-width:92px; }
+  button { font:inherit; font-size:12px; padding:6px 12px; border:1px solid #c3cfdd; background:#fff;
+           border-radius:6px; cursor:pointer; }
+  button.aktif { background:#1b4f8a; border-color:#1b4f8a; color:#fff; }
+  .ket { font-size:12px; color:#5b6b7f; line-height:1.55; max-width:1100px; }
+  .ket code { background:#eef2f7; padding:1px 5px; border-radius:4px; }
+
+  /* ---- panggung: meniru layar dgn lebar tertentu, diperkecil agar muat ---- */
+  .panggung { padding:18px; }
+  .layar-bungkus { background:#fff; border:1px solid #d8e0ea; border-radius:8px; overflow:hidden;
+                   box-shadow:0 2px 10px rgba(0,0,0,.06); margin:0 auto; }
+  .layar { transform-origin: 0 0; background:#eef2f7; }
+
+  /* ---- tiruan navbar aplikasi ---- */
+  .lampu { height:14px; background:
+      repeating-linear-gradient(90deg,#e74c3c 0 10px,#2ecc71 10px 20px,#f1c40f 20px 30px,#3498db 30px 40px);
+      opacity:.85; }
+  .navbar { height:62px; background:#141d2b; display:flex; align-items:center; padding:0 16px; gap:18px; }
+  .navbar .merek { display:flex; align-items:center; gap:8px; color:#fff; font-weight:700; font-size:15px; }
+  .navbar .merek i { width:30px; height:30px; border-radius:8px; background:#1b4f8a; display:inline-block; }
+  .navbar .menu { display:flex; gap:16px; color:#cfd8e3; font-size:13px; }
+  .navbar .kanan { margin-left:auto; display:flex; gap:14px; color:#cfd8e3; font-size:13px; }
+
+  /* ---- isi halaman ---- */
+  .pilih { height:34px; width:290px; border:1px solid #c3cfdd; border-radius:5px; background:#fff;
+           display:flex; align-items:center; padding:0 10px; font-size:13px; color:#5b6b7f; }
+
+  .judul-banner { margin:0; color:#fff; font-size:30px; font-weight:700;
+                  font-family:"Segoe Script","Brush Script MT",cursive; text-shadow:0 2px 6px rgba(0,0,0,.45); }
+
+  /* A. keadaan sekarang */
+  .v-a .isi { padding:16px; }
+  .v-a .kotak { background:#F0F8FF; border:1px solid #cfd8e3; padding:0; }
+  .v-a .banner { height:650px; padding:24px;
+      background-image:url('/ap_dev/images/banner-nirwana-3.jpg');
+      background-size:cover; background-repeat:no-repeat; }
+
+  /* B. penuh selayar, terpotong kiri-kanan */
+  .v-b .isi { padding:0; }
+  .v-b .banner { padding:24px;
+      background-image:url('/ap_dev/images/banner-nirwana-3.jpg');
+      background-size:cover; background-position:center; background-repeat:no-repeat; }
+
+  /* C. lebar penuh, gambar utuh (tidak terpotong) */
+  .v-c .isi { padding:0; }
+  .v-c .banner { padding:24px; aspect-ratio: 1240 / 560;
+      background-image:url('/ap_dev/images/banner-nirwana-3.jpg');
+      background-size:100% 100%; background-repeat:no-repeat; }
+
+  /* D. penuh selayar, fokus ke bawah */
+  .v-d .isi { padding:0; }
+  .v-d .banner { padding:24px;
+      background-image:url('/ap_dev/images/banner-nirwana-3.jpg');
+      background-size:cover; background-position:center bottom; background-repeat:no-repeat; }
+
+  .capUkuran { font-size:11px; color:#8a97a8; margin-top:6px; text-align:center; }
+</style>
+</head>
+<body>
+
+<div class="alat">
+  <h1>Mockup halaman Welcome (yang tampil kalau belum pilih dashboard)</h1>
+
+  <div class="baris"><b>Tampilan</b>
+    <button data-v="a" class="aktif">A. Sekarang (650px, ada bingkai)</button>
+    <button data-v="b">B. Penuh selayar</button>
+    <button data-v="c">C. Lebar penuh, gambar utuh</button>
+    <button data-v="d">D. Penuh selayar, fokus bawah</button>
+  </div>
+
+  <div class="baris"><b>Ukuran layar</b>
+    <button data-w="1366" data-h="768">Laptop 14" (1366&times;768)</button>
+    <button data-w="1920" data-h="1080" class="aktif">PC (1920&times;1080)</button>
+    <button data-w="2560" data-h="1440">Monitor 32" (2560&times;1440)</button>
+    <button data-w="1024" data-h="768">Tablet (1024&times;768)</button>
+    <button data-w="390"  data-h="844">HP (390&times;844)</button>
+  </div>
+
+  <div class="ket" id="catatan"></div>
+</div>
+
+<div class="panggung">
+  <div class="layar-bungkus" id="bungkus">
+    <div class="layar v-a" id="layar">
+      <div class="lampu"></div>
+      <div class="navbar">
+        <span class="merek"><i></i> NDS</span>
+        <span class="menu"><span>Master</span><span>AP</span><span>Bank</span><span>Cash</span><span>Accounting</span><span>Cost Accounting</span><span>Exim</span><span>Reverse</span><span>Setting</span></span>
+        <span class="kanan"><span>Log-out</span><span>Home</span><span>riana_act</span></span>
+      </div>
+      <div class="isi">
+        <div class="pilih">Select Dashboard</div>
+        <div style="height:12px"></div>
+        <div class="kotak">
+          <div class="banner"><h1 class="judul-banner">Welcome riana_act</h1></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="capUkuran" id="capUkuran"></div>
+</div>
+
+<script>
+var GBR_W = 1240, GBR_H = 560;          // ukuran asli banner-nirwana-3.jpg
+var LAMPU = 14, NAV = 62, PILIH = 34, SELA = 12, PAD = 16;
+
+var varian = 'a', lebar = 1920, tinggi = 1080;
+var layar = document.getElementById('layar');
+var bungkus = document.getElementById('bungkus');
+
+function pasang() {
+  layar.className = 'layar v-' + varian;
+  layar.style.width  = lebar + 'px';
+  layar.style.height = tinggi + 'px';
+
+  var isi = layar.querySelector('.isi');
+  var kotak = layar.querySelector('.kotak');
+  var banner = layar.querySelector('.banner');
+
+  if (varian === 'a') {
+    isi.style.padding = PAD + 'px';
+    kotak.style.display = 'block';
+    kotak.style.background = '#F0F8FF';
+    kotak.style.border = '1px solid #cfd8e3';
+    banner.style.height = '650px';
+  } else {
+    isi.style.padding = '0';
+    kotak.style.display = 'contents';          // bingkai dihilangkan
+    banner.style.height = (varian === 'c') ? 'auto' : (tinggi - LAMPU - NAV) + 'px';
+    if (varian === 'c') banner.style.height = '';
+  }
+  // kotak "Select Dashboard" ikut diberi jarak kalau tanpa bingkai
+  var pilih = layar.querySelector('.pilih');
+  pilih.style.margin = (varian === 'a') ? '0' : (PAD + 'px 0 ' + SELA + 'px ' + PAD + 'px');
+
+  // perkecil agar muat di layar yang sedang dipakai
+  var muat = Math.min(1, (window.innerWidth - 60) / lebar);
+  layar.style.transform = 'scale(' + muat + ')';
+  bungkus.style.width  = Math.round(lebar * muat) + 'px';
+  bungkus.style.height = Math.round(tinggi * muat) + 'px';
+
+  hitung();
+}
+
+function hitung() {
+  var areaW = lebar;
+  var areaH = tinggi - LAMPU - NAV;
+  var teks = '', pesan = '';
+
+  if (varian === 'a') {
+    areaW = lebar - 2*PAD;  areaH = 650;
+    teks = 'Gambar dipasang <code>cover</code> di kotak ' + areaW + '&times;' + areaH + ' px.';
+  } else if (varian === 'c') {
+    areaW = lebar;  areaH = Math.round(lebar * GBR_H / GBR_W);
+    teks = 'Gambar utuh, tidak ada yang terpotong. Tingginya jadi ' + areaH + ' px' +
+           (areaH < (tinggi - LAMPU - NAV)
+             ? ', menyisakan ' + ((tinggi - LAMPU - NAV) - areaH) + ' px kosong di bawah.'
+             : ', jadi perlu digulir sedikit.');
+  } else {
+    teks = 'Gambar dipasang <code>cover</code> memenuhi ' + areaW + '&times;' + areaH + ' px.';
+  }
+
+  // berapa kali gambar diperbesar
+  var skala = (varian === 'c') ? (areaW / GBR_W)
+            : Math.max(areaW / GBR_W, areaH / GBR_H);
+  var mutu = skala <= 1.05 ? 'tajam'
+           : skala <= 1.4  ? 'masih wajar'
+           : skala <= 1.8  ? 'mulai kelihatan kabur'
+           : 'kabur / pecah';
+
+  // bagian yang terpotong
+  if (varian !== 'c') {
+    var tampilW = GBR_W * skala, tampilH = GBR_H * skala;
+    var potongW = Math.max(0, Math.round(tampilW - areaW));
+    var potongH = Math.max(0, Math.round(tampilH - areaH));
+    if (potongW > 2) pesan += ' Terpotong kiri-kanan ' + potongW + ' px (' + Math.round(potongW/tampilW*100) + '% lebar gambar).';
+    if (potongH > 2) pesan += ' Terpotong atas-bawah ' + potongH + ' px (' + Math.round(potongH/tampilH*100) + '% tinggi gambar).';
+    if (!pesan) pesan = ' Tidak ada yang terpotong.';
+  }
+
+  document.getElementById('catatan').innerHTML =
+    '<b>Gambar asli hanya 1240&times;560 px.</b> ' + teks +
+    ' Berarti diperbesar <b>' + skala.toFixed(2) + '&times;</b> &rarr; <b>' + mutu + '</b>.' + pesan;
+
+  document.getElementById('capUkuran').textContent =
+    'simulasi layar ' + lebar + ' x ' + tinggi + ' px';
+}
+
+document.querySelectorAll('button[data-v]').forEach(function (b) {
+  b.onclick = function () {
+    document.querySelectorAll('button[data-v]').forEach(function (x) { x.classList.remove('aktif'); });
+    b.classList.add('aktif'); varian = b.dataset.v; pasang();
+  };
+});
+document.querySelectorAll('button[data-w]').forEach(function (b) {
+  b.onclick = function () {
+    document.querySelectorAll('button[data-w]').forEach(function (x) { x.classList.remove('aktif'); });
+    b.classList.add('aktif'); lebar = +b.dataset.w; tinggi = +b.dataset.h; pasang();
+  };
+});
+window.addEventListener('resize', pasang);
+pasang();
+</script>
+</body>
+</html>
