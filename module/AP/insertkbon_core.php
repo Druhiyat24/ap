@@ -13,6 +13,7 @@
 // ============================================================================
 require_once __DIR__ . '/bpb_docinfo_guard.php';
 require_once __DIR__ . '/pv_coa_kategori.php';
+require_once __DIR__ . '/pv_gr_split.php';
 
 if (!function_exists('pv_reg_save_header')) {
 function pv_reg_save_header($conn1, $conn2) {
@@ -732,11 +733,22 @@ if ($dup_kbon != null && $dup_bpb == $no_bpb) {
 		$no_coa_deb = $rowcoa['no_coa'];
 		$nama_coa_deb = $rowcoa['nama_coa'];
 
-		$querykbon1 = "INSERT INTO tbl_list_journal (no_journal, tgl_journal, type_journal, no_coa, nama_coa, no_costcenter, nama_costcenter, reff_doc, reff_date, buyer, no_ws, curr, rate, debit, credit, debit_idr, credit_idr, status, keterangan, create_by, create_date, approve_by, approve_date, cancel_by, cancel_date, profit_center, supplier) 
-		VALUES 
-		('$kode', '$create_date', 'AP - Kontrabon', '$no_coa_deb', '$nama_coa_deb', '-', '-','$no_bpb', '$tgl_bpb', '-', '-', '$curr', '$rate', '$sum_dpp', '0', '$idr_sub', '0', 'Draft', '$keter', '$create_user', '$create_date', '', '', '', '', '$profit_center', '$nama_supp_h_esc')";
+		// Satu BPB bisa berisi barang dari DUA kategori, dan jurnal BPB-nya
+		// memang memecah GR per kategori. Baris PV-nya ikut dipecah supaya
+		// saldo GR per COA bisa nol - lihat pv_gr_split.php. BPB satu
+		// kategori (hampir semuanya) tetap menghasilkan satu baris.
+		foreach (pv_gr_split($conn2, $conn1, $no_bpb, $sum_dpp, $idr_sub, $no_coa_deb, $nama_coa_deb) as $g) {
+			$g_coa  = mysqli_real_escape_string($conn2, $g['no_coa']);
+			$g_nama = mysqli_real_escape_string($conn2, $g['nama_coa']);
+			$g_val  = $g['nilai'];
+			$g_idr  = $g['nilai_idr'];
 
-		$executekbon1 = mysqli_query($conn2,$querykbon1);
+			$querykbon1 = "INSERT INTO tbl_list_journal (no_journal, tgl_journal, type_journal, no_coa, nama_coa, no_costcenter, nama_costcenter, reff_doc, reff_date, buyer, no_ws, curr, rate, debit, credit, debit_idr, credit_idr, status, keterangan, create_by, create_date, approve_by, approve_date, cancel_by, cancel_date, profit_center, supplier) 
+			VALUES 
+			('$kode', '$create_date', 'AP - Kontrabon', '$g_coa', '$g_nama', '-', '-','$no_bpb', '$tgl_bpb', '-', '-', '$curr', '$rate', '$g_val', '0', '$g_idr', '0', 'Draft', '$keter', '$create_user', '$create_date', '', '', '', '', '$profit_center', '$nama_supp_h_esc')";
+
+			$executekbon1 = mysqli_query($conn2,$querykbon1);
+		}
 
 		if ($sum_tax > 0) {
 			$sqlcoa3 = mysqli_query($conn1,"SELECT no_coa, nama_coa from mastercoa_v2 where inv_type like '%PPN MASUKAN%' Limit 1");

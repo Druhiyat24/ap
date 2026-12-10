@@ -1,5 +1,6 @@
 <?php
 include '../../conn/conn.php';
+require_once __DIR__ . '/pv_gr_split.php';
 ini_set('date.timezone', 'Asia/Jakarta');
 ini_set('max_execution_time', 0);
 ini_set('memory_limit', '4096M');
@@ -90,12 +91,21 @@ if (!empty($dataArr)) {
         $no_coa_deb = $rowcoa['no_coa'];
         $nama_coa_deb = $rowcoa['nama_coa'];
 
-        // insert jurnal debit
-        $querykbon1 = "INSERT INTO ap_journal_temp 
-        (no_journal, tgl_journal, type_journal, no_coa, nama_coa, curr, rate, debit, credit, debit_idr, credit_idr, status, keterangan, create_by, create_date, profit_center, reff_doc, reff_date) 
-        VALUES 
-        ('$no_kbon', '$create_date', 'AP - Kontrabon', '$no_coa_deb', '$nama_coa_deb', '$curr', '$rate', '$sum_dpp', '0', '$idr_sub', '0', 'Draft', '$keter', '$create_user', '$create_date', '$profit_center', '$no_bpb', '$tgl_bpb')";
-        mysqli_query($conn2, $querykbon1);
+        // insert jurnal debit - dipecah kalau jurnal BPB-nya terpecah per
+        // kategori barang (lihat pv_gr_split.php). Jalur edit lama ikut
+        // dipasangi supaya tidak menyatukan lagi baris yang sudah benar.
+        foreach (pv_gr_split($conn2, $conn1, $no_bpb, $sum_dpp, $idr_sub, $no_coa_deb, $nama_coa_deb) as $g) {
+            $g_coa  = mysqli_real_escape_string($conn2, $g['no_coa']);
+            $g_nama = mysqli_real_escape_string($conn2, $g['nama_coa']);
+            $g_val  = $g['nilai'];
+            $g_idr  = $g['nilai_idr'];
+
+            $querykbon1 = "INSERT INTO ap_journal_temp 
+            (no_journal, tgl_journal, type_journal, no_coa, nama_coa, curr, rate, debit, credit, debit_idr, credit_idr, status, keterangan, create_by, create_date, profit_center, reff_doc, reff_date) 
+            VALUES 
+            ('$no_kbon', '$create_date', 'AP - Kontrabon', '$g_coa', '$g_nama', '$curr', '$rate', '$g_val', '0', '$g_idr', '0', 'Draft', '$keter', '$create_user', '$create_date', '$profit_center', '$no_bpb', '$tgl_bpb')";
+            mysqli_query($conn2, $querykbon1);
+        }
 
         // insert jurnal PPN jika ada
         if ($sum_tax > 0) {

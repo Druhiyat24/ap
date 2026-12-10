@@ -37,6 +37,7 @@ include '../../conn/conn.php';
 require_once __DIR__ . '/bpb_docinfo_guard.php';
 require_once __DIR__ . '/pv_ppn_group_faktur.php';
 require_once __DIR__ . '/pv_coa_kategori.php';
+require_once __DIR__ . '/pv_gr_split.php';
 date_default_timezone_set('Asia/Jakarta');
 ini_set('date.timezone', 'Asia/Jakarta');
 ini_set('max_execution_time', 0);
@@ -480,8 +481,14 @@ foreach ($items as $idx => $it) {
         $no_coa_deb = $rowcoaB['no_coa'] ?? '';
         $nama_coa_deb = $rowcoaB['nama_coa'] ?? '';
 
-        // GR/IR debit sum_dpp
-        pvj($conn2, $kode, $create_date, $no_coa_deb, $nama_coa_deb, '-', '-', $no_bpb, $tgl_bpb, $curr, $rate_it, $sum_dpp, '0', $idr_sub, '0', $keter_it, $create_user, $profit_center);
+        // GR/IR debit sum_dpp - dipecah kalau jurnal BPB-nya memang terpecah
+        // per kategori barang (lihat pv_gr_split.php). Kalau tidak, hasilnya
+        // satu baris seperti dulu. WAJIB ada di sini juga, bukan cuma di
+        // create: tanpa ini revisi PV akan menyatukan lagi baris yang sudah
+        // benar terpecah.
+        foreach (pv_gr_split($conn2, $conn1, $no_bpb, $sum_dpp, $idr_sub, $no_coa_deb, $nama_coa_deb) as $g) {
+            pvj($conn2, $kode, $create_date, $g['no_coa'], $g['nama_coa'], '-', '-', $no_bpb, $tgl_bpb, $curr, $rate_it, $g['nilai'], '0', $g['nilai_idr'], '0', $keter_it, $create_user, $profit_center);
+        }
 
         // PPN MASUKAN credit sum_tax
         if ($sum_tax > 0) {
