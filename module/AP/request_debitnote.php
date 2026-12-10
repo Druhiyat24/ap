@@ -81,13 +81,44 @@ input[type=file]::file-selector-button:hover{ background:#15316f; }
 }
 .rdn-doc-addhead:before{ content:''; flex:0 0 auto; width:3px; height:14px; background:#1e3a8a; border-radius:2px; }
 
-/* Kotak upload — dibuat spt dropzone (border putus-putus) supaya lebih menarik
-   drpd input file polos, walau tetap input file bawaan (bukan drag-drop asli). */
-.rdn-doc-upload{
-  display:flex; align-items:center; gap:14px; padding:14px 16px; border:1.5px dashed #c7d4ea;
-  border-radius:12px; background:#f8fafc;
+/* Kotak upload — dropzone + daftar berkas terpilih (10 Des 2026, pilihan user).
+   Input file bawaan disembunyikan, kotak inilah yang diklik; berkas juga bisa
+   diseret-lepas dari Explorer. Dipilih begini karena unggah kini boleh beberapa
+   PDF sekaligus: kotak bawaan browser cuma menulis "3 files", sedangkan di sini
+   tiap berkas kelihatan namanya dan bisa dibuang satu per satu SEBELUM Upload. */
+.rdn-drop{
+  border:1.5px dashed #c7d4ea; border-radius:12px; background:#f8fafc; padding:22px 16px;
+  text-align:center; cursor:pointer; transition:border-color .15s ease, background .15s ease;
 }
-.rdn-doc-upload input[type=file]{ border:0; background:transparent; padding:0; flex:1; min-width:0; font-size:12.5px; }
+.rdn-drop:hover, .rdn-drop.hot{ border-color:#1e3a8a; background:#eef3fd; }
+.rdn-drop-ico{ display:block; font-size:30px; color:#b9c8e4; margin-bottom:9px; }
+.rdn-drop-t1{ font-size:13px; font-weight:700; color:#334155; }
+.rdn-drop-t2{ font-size:11.5px; color:#94a3b8; margin-top:4px; }
+.rdn-drop-t2 b{ color:#475569; }
+
+/* Daftar berkas yang DIPILIH (belum terupload) — sengaja lebih ringan drpd
+   .rdn-doc-item di atasnya supaya tidak tertukar dgn dokumen yang sudah ada. */
+.rdn-pick{ margin-top:12px; }
+.rdn-prow{
+  display:flex; align-items:center; gap:10px; padding:9px 11px; margin-bottom:7px;
+  border:1px solid #e3e9f4; border-radius:9px; background:#fff;
+}
+.rdn-prow .pico{
+  width:28px; height:28px; border-radius:7px; background:#fdecec; color:#dc2626;
+  display:flex; align-items:center; justify-content:center; font-size:13px; flex:0 0 auto;
+}
+.rdn-prow .pname{ font-size:12.5px; font-weight:600; flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.rdn-prow .psize{ font-size:11px; color:#94a3b8; flex:0 0 auto; }
+.rdn-prow .px{ border:0; background:transparent; color:#cbd5e1; cursor:pointer; font-size:14px; padding:2px 4px; flex:0 0 auto; line-height:1; }
+.rdn-prow .px:hover{ color:#dc2626; }
+.rdn-prow.bad{ border-color:#fecaca; background:#fff5f5; }
+.rdn-prow.bad .pico{ background:#fee2e2; }
+.rdn-prow.bad .pname{ color:#b91c1c; }
+
+.rdn-warn{ font-size:12px; color:#b91c1c; background:#fff5f5; border:1px solid #fecaca; border-radius:8px; padding:8px 11px; margin-top:10px; }
+.rdn-foot{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:12px; flex-wrap:wrap; }
+.rdn-sum{ font-size:12px; color:#64748b; }
+.rdn-sum b{ color:#0f172a; }
 </style>
 
 <!-- MAIN -->
@@ -205,8 +236,17 @@ input[type=file]::file-selector-button:hover{ background:#15316f; }
           <input type="hidden" class="form-control" name="txt_no_req" id="txt_no_req" value="">
           <input type="hidden" class="form-control" name="txt_user" id="txt_user" value="<?php echo $user; ?>">
           <div class="rdn-doc-addhead"><i class="fa fa-plus-circle" aria-hidden="true"></i> Add Document</div>
-          <div class="rdn-doc-upload">
-            <input type="file" id="txtfile" name="txtfile" accept="application/pdf">
+          <!-- input bawaan disembunyikan; yang diklik/ditetesi berkas adalah #rdnDrop -->
+          <input type="file" id="txtfile" name="txtfile[]" accept="application/pdf" multiple hidden>
+          <div class="rdn-drop" id="rdnDrop">
+            <i class="fa fa-cloud-upload rdn-drop-ico" aria-hidden="true"></i>
+            <div class="rdn-drop-t1">Drop PDF files here or click to browse</div>
+            <div class="rdn-drop-t2"><b>PDF only</b> &middot; you may select several at once</div>
+          </div>
+          <div class="rdn-pick" id="rdnPickList"></div>
+          <div class="rdn-warn" id="rdnWarn" style="display:none;"></div>
+          <div class="rdn-foot" id="rdnFoot" style="display:none;">
+            <div class="rdn-sum" id="rdnSum"></div>
             <button type="submit" id="send2" name="send2" class="app-btn app-btn-primary app-btn-ctl"><i class="fa fa-cloud-upload"></i> Upload</button>
           </div>
         </form>
@@ -441,7 +481,7 @@ $(document).ready(function () {
     var noReq = $(this).closest('tr').data('no-req');
     $('#txt_no_req').val(noReq);
     $('#docModalNoReq').text(noReq);
-    $('#txtfile').val('');
+    rdnReset();
     loadDocList(noReq);
     $('#mymodal2').modal('show');
   });
@@ -463,33 +503,132 @@ $(document).ready(function () {
       .always(function () { loadDocList(noReq); tRdn.ajax.reload(null, false); });
   });
 
+  // ---- Kotak upload: dropzone + daftar berkas terpilih --------------------
+  // Berkasnya ditampung di array SENDIRI, bukan dibaca dari input.files, supaya
+  // user bisa membuang satu berkas tanpa memilih ulang semuanya — FileList
+  // bawaan browser tidak bisa diubah sebagian. Konsekuensinya FormData dirakit
+  // tangan saat submit, tidak lagi new FormData(form).
+  var rdnPick = [];
+
+  function rdnIsPdf(n) { return /\.pdf$/i.test(n); }
+  function rdnSize(x) {
+    if (x < 1024) { return x + ' B'; }
+    if (x < 1048576) { return Math.round(x / 1024) + ' KB'; }
+    return (x / 1048576).toFixed(1) + ' MB';
+  }
+  function rdnReset() { rdnPick = []; $('#txtfile').val(''); rdnRender(); }
+
+  // Berkas yang sama (nama + ukuran) tidak ditambah dua kali — gampang kejadian
+  // kalau user memilih bertahap lalu tidak ingat sudah memasukkan yang mana.
+  function rdnAdd(files) {
+    for (var i = 0; i < files.length; i++) {
+      var f = files[i], ada = false;
+      for (var j = 0; j < rdnPick.length; j++) {
+        if (rdnPick[j].name === f.name && rdnPick[j].size === f.size) { ada = true; break; }
+      }
+      if (!ada) { rdnPick.push(f); }
+    }
+    rdnRender();
+  }
+
+  function rdnRender() {
+    var html = '', bad = 0, total = 0;
+    rdnPick.forEach(function (f, i) {
+      var ok = rdnIsPdf(f.name);
+      if (ok) { total += f.size; } else { bad++; }
+      html += '<div class="rdn-prow' + (ok ? '' : ' bad') + '">' +
+        '<div class="pico"><i class="fa fa-' + (ok ? 'file-pdf-o' : 'ban') + '"></i></div>' +
+        '<div class="pname" title="' + esc(f.name) + '">' + esc(f.name) + '</div>' +
+        '<div class="psize">' + (ok ? rdnSize(f.size) : 'Not a PDF') + '</div>' +
+        '<button type="button" class="px js-pick-del" data-i="' + i + '" title="Remove"><i class="fa fa-times"></i></button>' +
+        '</div>';
+    });
+    $('#rdnPickList').html(html);
+    if (!rdnPick.length) { $('#rdnFoot').hide(); $('#rdnWarn').hide(); return; }
+    $('#rdnFoot').css('display', 'flex');
+    if (bad) {
+      $('#rdnWarn').html('<i class="fa fa-exclamation-triangle"></i>&nbsp; Only PDF files are allowed. Remove the file(s) marked above to continue.').show();
+      $('#rdnSum').html('<b>' + (rdnPick.length - bad) + ' of ' + rdnPick.length + '</b> file(s) can be uploaded');
+      $('#send2').prop('disabled', true).html('<i class="fa fa-cloud-upload"></i> Upload');
+    } else {
+      $('#rdnWarn').hide();
+      var s = rdnPick.length > 1 ? 's' : '';
+      $('#rdnSum').html('<b>' + rdnPick.length + ' file' + s + '</b> selected &middot; ' + rdnSize(total));
+      $('#send2').prop('disabled', false).html('<i class="fa fa-cloud-upload"></i> Upload ' + rdnPick.length + ' file' + s);
+    }
+  }
+
+  $('#rdnDrop').on('click', function () { $('#txtfile').trigger('click'); });
+  // value dikosongkan lagi supaya memilih BERKAS YANG SAMA sesudah dibuang
+  // tetap memicu event change (browser diam kalau nilainya tidak berubah).
+  $('#txtfile').on('change', function () { rdnAdd(this.files); this.value = ''; });
+  $('#rdnPickList').on('click', '.js-pick-del', function () {
+    rdnPick.splice(parseInt($(this).data('i'), 10), 1);
+    rdnRender();
+  });
+
+  (function () {
+    var dz = document.getElementById('rdnDrop');
+    if (!dz) { return; }
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      dz.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); dz.classList.add('hot'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      dz.addEventListener(ev, function (e) { e.preventDefault(); e.stopPropagation(); dz.classList.remove('hot'); });
+    });
+    dz.addEventListener('drop', function (e) {
+      if (e.dataTransfer && e.dataTransfer.files) { rdnAdd(e.dataTransfer.files); }
+    });
+    // Tanpa ini, berkas yang meleset dari kotak akan DIBUKA browser dan halaman
+    // ikut berpindah — pekerjaan user di modal hilang.
+    ['dragover', 'drop'].forEach(function (ev) {
+      document.addEventListener(ev, function (e) { if (!dz.contains(e.target)) { e.preventDefault(); } });
+    });
+  })();
+
   // Upload dokumen baru — AJAX (bukan submit form biasa) supaya modal TIDAK
   // ikut reload/tertutup, jadi bisa langsung upload dokumen berikutnya lagi
   // tanpa buka-tutup modal berulang kali.
   $('#modal-form2').on('submit', function (e) {
     e.preventDefault();
-    if (!document.getElementById('txtfile').files.length) {
+    if (!rdnPick.length) {
       Swal.fire({ icon: 'warning', title: 'Please choose a file to upload.' });
       return;
     }
+    // Penjaga yang SEBENARNYA ada di insert_doc_reqdn.php (ekstensi + isi
+    // berkas). Yang di sini cuma supaya salahnya ketahuan seketika.
+    var bukanPdf = rdnPick.filter(function (f) { return !rdnIsPdf(f.name); })
+                          .map(function (f) { return f.name; });
+    if (bukanPdf.length) {
+      Swal.fire({ icon: 'warning', title: 'Only PDF files are allowed',
+                  text: bukanPdf.join(', ') + ' \u2014 nothing was uploaded.' });
+      return;
+    }
     var noReq = $('#txt_no_req').val();
-    var fd = new FormData(this);
-    $('#send2').prop('disabled', true);
+    var fd = new FormData();
+    fd.append('txt_no_req', noReq);
+    fd.append('txt_user', $('#txt_user').val());
+    rdnPick.forEach(function (f) { fd.append('txtfile[]', f); });
+    $('#send2').prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Uploading...');
     $.ajax({
       type: 'POST', url: 'insert_doc_reqdn.php', data: fd,
       contentType: false, processData: false, dataType: 'json'
     }).done(function (res) {
       if (res && res.status === 'success') {
-        $('#txtfile').val('');
+        rdnReset();
         loadDocList(noReq);
         tRdn.ajax.reload(null, false);
+        if (res.uploaded > 1) {
+          Swal.fire({ icon: 'success', title: res.uploaded + ' documents uploaded',
+                      timer: 1600, showConfirmButton: false });
+        }
       } else {
         Swal.fire({ icon: 'error', title: 'Upload failed', text: (res && res.message) || 'Unknown error' });
       }
     }).fail(function (xhr) {
       Swal.fire({ icon: 'error', title: 'Error', text: String((xhr && xhr.responseText) || (xhr && xhr.statusText) || xhr) });
     }).always(function () {
-      $('#send2').prop('disabled', false);
+      rdnRender();   // kembalikan teks & keadaan tombol sesuai isi daftar
     });
   });
 

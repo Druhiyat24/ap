@@ -70,9 +70,8 @@ if (!$sql) {
 /* Hak akses ditanyakan SEKALI, bukan per baris. Kalau query-nya gagal atau
    username-nya tidak ketemu, $pur tetap kosong - artinya kolom Action dibiarkan
    kosong, bukan memunculkan tombol yang tidak berhak dipakai. */
-$qhak = mysqli_query($conn1, "select Groupp, purchasing, approve_po from userpassword where username = '" . mysqli_real_escape_string($conn1, $user) . "'");
+$qhak = mysqli_query($conn1, "select purchasing from userpassword where username = '" . mysqli_real_escape_string($conn1, $user) . "'");
 $rs    = $qhak ? mysqli_fetch_array($qhak) : null;
-$group = isset($rs['Groupp'])     ? $rs['Groupp']     : '';
 $pur   = isset($rs['purchasing']) ? $rs['purchasing'] : '';
 
 $data = array();
@@ -89,21 +88,25 @@ while ($row = mysqli_fetch_assoc($sql)) {
     if ($pur == '1') {
         $aksi .= '<div class="ftl-act">';
         if ($status == 'draft') {
-            /* Approve & Edit TETAP khusus non-STAFF - itu kewenangan yang
-               memeriksa, bukan yang membuat. Cancel dipisah ke luar syarat
-               itu supaya pemakai STAFF bisa membereskan draft yang salah;
-               sebelumnya mereka hanya melihat tombol Pdf. */
+            /* Cancel & Edit terbuka untuk SEMUA pemegang purchasing = 1,
+               termasuk STAFF. Dulu Edit disembunyikan dari STAFF, padahal
+               SELURUH pembuat FTR ber-Groupp STAFF - jadi tombolnya ada tapi
+               tidak pernah terjangkau siapa pun yang membutuhkannya (dicek ke
+               produksi 10 Des 2026: nol catatan 'Edit FTR' sejak log dibuat
+               13 Okt). Dibuka menyusul Cancel yang sudah dibuka 9 Okt 2026:
+               kalau draft yang salah boleh DIBATALKAN, memperbaikinya jelas
+               lebih aman daripada batal lalu ketik ulang.
+               Pagar yang sesungguhnya tetap ada dan TIDAK diubah: edit_ftrcbd/
+               edit_ftrdp dan update_* menolak dokumen yang bukan draft. */
             /* Approve TIDAK ada lagi di sini - persetujuan pindah ke menunya
                sendiri (approve_ftrcbd.php / approve_ftrdp.php), seperti menu
                Approval lain. Halaman daftar menyisakan Cancel / Edit / Pdf. */
             $aksi .= '<a class="ftl-mini is-cancel" href="javascript:void(0)" title="Cancel this FTR">'
                    . '<i class="fa fa-trash" aria-hidden="true"></i> Cancel</a>';
 
-            if ($group != 'STAFF') {
-                $aksi .= '<a class="ftl-mini is-edit" title="Edit this draft"'
-                       . ' href="edit_ftrcbd.php?no=' . base64_encode($no) . '">'
-                       . '<i class="fa fa-pencil" aria-hidden="true"></i> Edit</a>';
-            }
+            $aksi .= '<a class="ftl-mini is-edit" title="Edit this draft"'
+                   . ' href="edit_ftrcbd.php?no=' . base64_encode($no) . '">'
+                   . '<i class="fa fa-pencil" aria-hidden="true"></i> Edit</a>';
 
             /* Pdf IKUT di sini: dokumen draft perlu bisa dicetak untuk
                diperiksa dulu sebelum di-approve. */
