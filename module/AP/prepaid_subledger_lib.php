@@ -42,6 +42,14 @@
                  sudah lewat, dikurangi amortisasi s/d sehari sebelum From,
                  ditambah adjustment sebelum From.
 
+   BOLEH MINUS   Registrasi yang amortisasinya MULAI LEBIH DULU daripada Bank
+                 Out-nya tetap ikut tampil di rentang sebelum Bank Out: kolom
+                 Amortization terisi, Addition masih nol, jadi Ending-nya
+                 minus. Disengaja (diminta pemakai 10 Des 2026) - minusnya
+                 hilang sendiri begitu rentangnya mencakup tanggal Bank Out.
+                 Dulu barisnya malah tidak muncul sama sekali, dan beban
+                 amortisasi hari itu ikut hilang dari laporan.
+
    SALDO AWAL    Bank Out lama yang masih bersisa di cut-off. Di tabel ini
                  ia TIDAK istimewa: isinya registrasi juga (ditulis lewat SQL,
                  ber-sumber 'SALDO AWAL'), jadi ia ikut baris registrasi di
@@ -223,7 +231,14 @@ function psl_baris($conn, $dari, $sampai, $f = array())
             seluruh kolom dibuang belakangan. ---- */
     $w = array("h.status = 'Post'");
     if ($coa !== '') { $w[] = "h.no_coa = '" . ppd_esc($conn, $coa) . "'"; }
-    $w[] = "h.bankout_date <= '" . ppd_esc($conn, $sampai) . "'";
+
+    /* Bank Out boleh BELUM terjadi di rentang ini, asal amortisasinya sudah
+       jalan - mis. Bank Out 3 Des tapi Start Amortization 1 Des. Ending-nya
+       jadi minus dulu; diminta pemakai 10 Des 2026, alasannya di menu-docs. */
+    $sd = ppd_esc($conn, $sampai);
+    $w[] = "(h.bankout_date <= '$sd'
+              OR (h.start_date IS NOT NULL AND h.start_date <> '0000-00-00'
+                  AND h.start_date <= '$sd'))";
 
     $q = mysqli_query($conn,
         "SELECT h.no_reg, h.reg_date, h.no_bankout, h.bankout_date, h.no_coa,

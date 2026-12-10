@@ -61,16 +61,22 @@ $COA = $siap ? ppd_coa_prepaid($conn1) : array();
 <link rel="stylesheet" href="../css/app-skin-form.css?v=<?php echo @filemtime(__DIR__ . '/../css/app-skin-form.css'); ?>">
 <style>
 /* ============================================================================
-   Tabel sub ledger - 21 kolom, 5 grup bertingkat. Aturannya disalin dari
+   Tabel sub ledger - 23 kolom, 5 grup bertingkat. Aturannya disalin dari
    #tblPpn (Sub Ledger VAT In) supaya dua subledger ini terbaca SAMA PERSIS;
    yang berbeda cuma nomor kolomnya.
 
    Peta kolom (1-based):
      1 Bank Out No | 2 Bank Out Date | 3 Prepaid COA | 4 Profit Center
-     5-7 Beginning | 8-10 Addition | 11-13 Amortization
-     14-18 Adjustment | 19-21 Ending
+     5 Start Amortization | 6 End Amortization
+     7-9 Beginning | 10-12 Addition | 13-15 Amortization
+     16-20 Adjustment | 21-23 Ending
+
+   Kolom 5 & 6 ditaruh SESUDAH Profit Center, bukan di sebelah Bank Out Date:
+   yang dibekukan tetap empat kolom pertama (diminta pemakai 3 Des 2026,
+   "dibekukannya di profit center saja"), jadi dua kolom baru ini menempel di
+   luar batas beku dan janji itu tidak ikut bergeser.
    ============================================================================ */
-#tblPsl{ font-size:12px; border-collapse:separate; border-spacing:0; min-width:2100px; }
+#tblPsl{ font-size:12px; border-collapse:separate; border-spacing:0; min-width:2320px; }
 
 /* ---- Kepala dua tingkat ---- */
 #tblPsl thead th{ text-align:center; font-weight:600; border:1px solid rgba(255,255,255,.42) !important; }
@@ -81,11 +87,11 @@ $COA = $siap ? ppd_coa_prepaid($conn1) : array();
 /* Garis warna penanda grup di bawah judulnya. Merah utk Amortization karena ia
    MENGURANGI saldo - sama dgn Deduction di VAT In; kuning utk Adjustment. */
 #tblPsl thead tr:first-child th.grp{ border-bottom:3px solid transparent !important; }
-#tblPsl thead tr:first-child th:nth-child(5){ border-bottom-color:#94a3b8 !important; } /* Beginning */
-#tblPsl thead tr:first-child th:nth-child(6){ border-bottom-color:#22c07f !important; } /* Addition */
-#tblPsl thead tr:first-child th:nth-child(7){ border-bottom-color:#f4635f !important; } /* Amortization */
-#tblPsl thead tr:first-child th:nth-child(8){ border-bottom-color:#f0a413 !important; } /* Adjustment */
-#tblPsl thead tr:first-child th:nth-child(9){ border-bottom-color:#38bdf8 !important; } /* Ending */
+#tblPsl thead tr:first-child th:nth-child(7){ border-bottom-color:#94a3b8 !important; } /* Beginning */
+#tblPsl thead tr:first-child th:nth-child(8){ border-bottom-color:#22c07f !important; } /* Addition */
+#tblPsl thead tr:first-child th:nth-child(9){ border-bottom-color:#f4635f !important; } /* Amortization */
+#tblPsl thead tr:first-child th:nth-child(10){ border-bottom-color:#f0a413 !important; } /* Adjustment */
+#tblPsl thead tr:first-child th:nth-child(11){ border-bottom-color:#38bdf8 !important; } /* Ending */
 
 /* ---- Baris data ---- */
 #tblPsl tbody td{
@@ -98,18 +104,22 @@ $COA = $siap ? ppd_coa_prepaid($conn1) : array();
 
 /* Kolom Currency - isinya berulang "IDR", dibuat kalem supaya tidak ikut
    menarik perhatian dari angkanya. */
-#tblPsl tbody td:nth-child(5),  #tblPsl tbody td:nth-child(8),
-#tblPsl tbody td:nth-child(11), #tblPsl tbody td:nth-child(16),
-#tblPsl tbody td:nth-child(19){ color:#64748b; font-size:11.5px; font-weight:600; }
-
-/* Kolom Eqv IDR - angka yang benar-benar dibaca orang, ditebalkan */
 #tblPsl tbody td:nth-child(7),  #tblPsl tbody td:nth-child(10),
 #tblPsl tbody td:nth-child(13), #tblPsl tbody td:nth-child(18),
-#tblPsl tbody td:nth-child(21){ font-weight:700; color:#0f172a; }
+#tblPsl tbody td:nth-child(21){ color:#64748b; font-size:11.5px; font-weight:600; }
+
+/* Start & End amortisasi - tanggal, bukan uang: diredupkan supaya tidak ikut
+   bersaing dgn kolom angka, tapi tetap terbaca penuh. */
+#tblPsl tbody td:nth-child(5), #tblPsl tbody td:nth-child(6){ color:#5b6b80; font-size:11.5px; }
+
+/* Kolom Eqv IDR - angka yang benar-benar dibaca orang, ditebalkan */
+#tblPsl tbody td:nth-child(9),  #tblPsl tbody td:nth-child(12),
+#tblPsl tbody td:nth-child(15), #tblPsl tbody td:nth-child(20),
+#tblPsl tbody td:nth-child(23){ font-weight:700; color:#0f172a; }
 
 /* Garis pemisah lebih tegas di UJUNG tiap grup */
-#tblPsl tbody td:nth-child(7),  #tblPsl tbody td:nth-child(10),
-#tblPsl tbody td:nth-child(13), #tblPsl tbody td:nth-child(18){ border-right:1px solid #aebbcd !important; }
+#tblPsl tbody td:nth-child(9),  #tblPsl tbody td:nth-child(12),
+#tblPsl tbody td:nth-child(15), #tblPsl tbody td:nth-child(20){ border-right:1px solid #aebbcd !important; }
 
 /* Hanya TABELNYA yang bergulir mendatar; Search/length/info/pagination tetap
    di luar area gulir. CATATAN: kelas .app-dt-scroll dipakai di markup beberapa
@@ -118,11 +128,11 @@ $COA = $siap ? ppd_coa_prepaid($conn1) : array();
 .app-dt-scroll{ overflow-x:auto; }
 
 /* ---- Warna latar per GRUP pada sel data ---- */
-#tblPsl tbody td:nth-child(n+5):nth-child(-n+7)  { background:#f1f5f9; } /* Beginning     */
-#tblPsl tbody td:nth-child(n+8):nth-child(-n+10) { background:#ecfdf3; } /* Addition (in) */
-#tblPsl tbody td:nth-child(n+11):nth-child(-n+13){ background:#fef2f2; } /* Amortization  */
-#tblPsl tbody td:nth-child(n+14):nth-child(-n+18){ background:#fffbeb; } /* Adjustment    */
-#tblPsl tbody td:nth-child(n+19):nth-child(-n+21){ background:#f0f9ff; } /* Ending        */
+#tblPsl tbody td:nth-child(n+7):nth-child(-n+9)  { background:#f1f5f9; } /* Beginning     */
+#tblPsl tbody td:nth-child(n+10):nth-child(-n+12){ background:#ecfdf3; } /* Addition (in) */
+#tblPsl tbody td:nth-child(n+13):nth-child(-n+15){ background:#fef2f2; } /* Amortization  */
+#tblPsl tbody td:nth-child(n+16):nth-child(-n+20){ background:#fffbeb; } /* Adjustment    */
+#tblPsl tbody td:nth-child(n+21):nth-child(-n+23){ background:#f0f9ff; } /* Ending        */
 #tblPsl tbody tr:hover td{ filter:brightness(.975); }
 
 /* ---- EMPAT kolom pertama DIBEKUKAN, berhenti di Profit Center (diminta
@@ -161,12 +171,12 @@ $COA = $siap ? ppd_coa_prepaid($conn1) : array();
 #tblPsl tfoot th.num{ text-align:right; font-variant-numeric:tabular-nums; }
 #tblPsl tfoot th:nth-child(-n+4){ position:sticky; z-index:2; background:#e2e8f0; text-align:left; }
 /* warna grup senada tbody, sedikit lebih pekat supaya terbaca sbg total */
-#tblPsl tfoot th:nth-child(n+5):nth-child(-n+7)  { background:#e2e8f0; }
-#tblPsl tfoot th:nth-child(n+8):nth-child(-n+10) { background:#d7f5e4; }
-#tblPsl tfoot th:nth-child(n+11):nth-child(-n+13){ background:#fde2e2; }
-#tblPsl tfoot th:nth-child(n+14):nth-child(-n+18){ background:#fdf0cf; }
-#tblPsl tfoot th:nth-child(n+19):nth-child(-n+21){ background:#d8eefc; }
-#tblPsl tfoot th:nth-child(21){ color:#1E3A8A; }
+#tblPsl tfoot th:nth-child(n+7):nth-child(-n+9)  { background:#e2e8f0; }
+#tblPsl tfoot th:nth-child(n+10):nth-child(-n+12){ background:#d7f5e4; }
+#tblPsl tfoot th:nth-child(n+13):nth-child(-n+15){ background:#fde2e2; }
+#tblPsl tfoot th:nth-child(n+16):nth-child(-n+20){ background:#fdf0cf; }
+#tblPsl tfoot th:nth-child(n+21):nth-child(-n+23){ background:#d8eefc; }
+#tblPsl tfoot th:nth-child(23){ color:#1E3A8A; }
 #tblPsl tfoot .ftot-label{ color:#1e3a8a; letter-spacing:.3px; }
 #tblPsl tfoot .ftot-sub{ font-weight:600; color:#94a3b8; font-size:11px; }
 </style>
@@ -245,6 +255,8 @@ $COA = $siap ? ppd_coa_prepaid($conn1) : array();
             <th rowspan="2">Bank Out Date</th>
             <th rowspan="2" style="text-align:left;">Prepaid COA</th>
             <th rowspan="2">Profit Center</th>
+            <th rowspan="2">Start Amortization</th>
+            <th rowspan="2">End Amortization</th>
             <th class="grp" colspan="3">Beginning Balance</th>
             <th class="grp" colspan="3">Addition</th>
             <th class="grp" colspan="3">Amortization</th>
@@ -264,6 +276,7 @@ $COA = $siap ? ppd_coa_prepaid($conn1) : array();
           <tr>
             <th class="ftot-label">GRAND TOTAL</th>
             <th class="ftot-sub" id="pslFootCount"></th>
+            <th></th><th></th>
             <th></th><th></th>
             <th></th><th class="num"></th><th class="num"></th>
             <th></th><th class="num"></th><th class="num"></th>
@@ -299,8 +312,8 @@ $(function () {
      perender sel dan baris GRAND TOTAL - kalau dua tempat menulis daftarnya
      sendiri-sendiri, satu kolom yang lupa ditambah langsung membuat totalnya
      salah tanpa ada yang kelihatan aneh. */
-  var KOL_IDR  = [6, 9, 12, 17, 20];
-  var KOL_OCY  = [5, 8, 11, 16, 19];
+  var KOL_IDR  = [8, 11, 14, 19, 22];
+  var KOL_OCY  = [7, 10, 13, 18, 21];
   var KOL_UANG = KOL_OCY.concat(KOL_IDR);
 
   function nf(v) {
@@ -318,7 +331,7 @@ $(function () {
     processing: true,
     autoWidth: false,
     /* Bawaannya 10, bukan 25 (diminta pemakai 3 Des 2026). Tabelnya selebar
-       21 kolom dan harus digulir ke samping - 25 baris sekaligus membuat
+       23 kolom dan harus digulir ke samping - 25 baris sekaligus membuat
        halamannya memanjang jauh ke bawah sementara kolom kanannya belum
        kelihatan. Pilihan lain tetap ada di dropdown Show. */
     pageLength: 10,
@@ -421,7 +434,7 @@ $(function () {
       title: 'Preparing your Excel file',
       html: '<div class="app-spinner" style="margin:6px auto 14px;"><span>NAG</span></div>' +
             '<div style="font-size:12.5px;color:#475569;line-height:1.7">' +
-            'Building <b>' + jml.toLocaleString('en-US') + '</b> rows &times; 21 columns.<br>' +
+            'Building <b>' + jml.toLocaleString('en-US') + '</b> rows &times; 23 columns.<br>' +
             '<span id="pslDlTick" style="color:#94a3b8;font-size:11.5px;">starting...</span></div>',
       allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false
     });

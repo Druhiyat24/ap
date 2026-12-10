@@ -2,23 +2,29 @@
 /* ============================================================================
    Isi tabel SUB LEDGER - PREPAID EXPENSE (DataTables).
 
-   Balikannya { "data": [ [ ...21 kolom... ], ... ] } - satu baris = satu array
-   21 elemen, URUTANNYA HARUS SAMA dgn kepala tabel di prepaid_subledger.php:
+   Balikannya { "data": [ [ ...23 kolom... ], ... ] } - satu baris = satu array
+   23 elemen, URUTANNYA HARUS SAMA dgn kepala tabel di prepaid_subledger.php:
 
       0 Bank Out No | 1 Bank Out Date | 2 Prepaid COA | 3 Profit Center
-      Beginning    :  4 Currency |  5 Amount OCY |  6 Eqv IDR
-      Addition     :  7 Currency |  8 Amount OCY |  9 Eqv IDR
-      Amortization : 10 Currency | 11 Amount OCY | 12 Eqv IDR
-      Adjustment   : 13 Doc No | 14 Date | 15 Currency | 16 Amount OCY | 17 Eqv IDR
-      Ending       : 18 Currency | 19 Amount OCY | 20 Eqv IDR
+      4 Start Amortization | 5 End Amortization
+      Beginning    :  6 Currency |  7 Amount OCY |  8 Eqv IDR
+      Addition     :  9 Currency | 10 Amount OCY | 11 Eqv IDR
+      Amortization : 12 Currency | 13 Amount OCY | 14 Eqv IDR
+      Adjustment   : 15 Doc No | 16 Date | 17 Currency | 18 Amount OCY | 19 Eqv IDR
+      Ending       : 20 Currency | 21 Amount OCY | 22 Eqv IDR
 
 TIGA KOLOM MILIK REGISTRASI SENGAJA TIDAK IKUT - nomor registrasi, tanggal
    registrasi dan keterangan (diminta pemakai 2 Des 2026, satu per satu:
    "di sub ledger ngga perlu nomor regis", "tidak perlu ada keterangan saja",
    "reg date juga tidak perlu"). Yang dikenali orang waktu mencocokkan ke buku
    besar memang nomor Bank Out-nya; ketiganya tetap bisa dibaca di menu Asset
-   Registration lewat nomor Bank Out yang sama. Begitu juga Start & End
-   amortisasinya ("start date end date dimenu subledger tidak perlu").
+   Registration lewat nomor Bank Out yang sama.
+
+START & END AMORTIZATION DIKEMBALIKAN 10 Des 2026. Dua kolom itu sempat
+   dibuang 2 Des ("start date end date dimenu subledger tidak perlu"), lalu
+   diminta lagi - dan sekarang memang dibutuhkan: sejak baris yang
+   amortisasinya mulai sebelum Bank Out ikut ditampilkan, dua tanggal inilah
+   yang menjelaskan kenapa sebuah baris bisa ber-Ending minus.
 
 KEEMPAT KOLOM PERTAMA ITU DIBEKUKAN di layar - urutannya jangan ditukar
    tanpa ikut membetulkan lebar bekunya di prepaid_subledger.php, karena
@@ -59,19 +65,28 @@ $f_dari = $lantai;
 
 $baris = psl_baris($conn1, $f_dari, $f_samp, array('coa' => $f_coa));
 
+/* Satu penyaring untuk SEMUA kolom tanggal. Tanggal kosong bisa datang sbg
+   NULL, '' atau '0000-00-00' - yang terakhir lolos kalau cuma diperiksa
+   truthy, dan date() akan mencetaknya jadi 01 Jan 1970. */
+$tgl = function ($v) {
+    return (!empty($v) && $v != '0000-00-00') ? date('d M Y', strtotime($v)) : '-';
+};
+
 $data = array();
 foreach ($baris as $b) {
     $data[] = array(
         $b['no_bankout'],
-        $b['bankout_date'] ? date('d M Y', strtotime($b['bankout_date'])) : '-',
+        $tgl($b['bankout_date']),
         $b['no_coa'] . ($b['coa_nama'] !== '' ? ' - ' . $b['coa_nama'] : ''),
         $b['profit_center'] !== '' ? $b['profit_center'] : '-',
+        $tgl($b['start_date']),
+        $tgl($b['end_date']),
 
         $b['curr'], (float) $b['beg_ocy'], (float) $b['beg_idr'],
         $b['curr'], (float) $b['add_ocy'], (float) $b['add_idr'],
         $b['curr'], (float) $b['amo_ocy'], (float) $b['amo_idr'],
         $b['adj_doc']  !== '' ? $b['adj_doc'] : '-',
-        $b['adj_date'] !== '' ? date('d M Y', strtotime($b['adj_date'])) : '-',
+        $tgl($b['adj_date']),
         $b['curr'], (float) $b['adj_ocy'], (float) $b['adj_idr'],
         $b['curr'], (float) $b['end_ocy'], (float) $b['end_idr'],
 
