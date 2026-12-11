@@ -503,6 +503,17 @@ else{
            (select no_coa coa_no, sum(credit) credit,sum(debit) debit,IF(sum(debit) = sum(credit),'B','NB') balance,sum(ROUND(credit * rate,2)) credit_idr,sum(ROUND(debit * rate,2)) debit_idr,IF(sum(ROUND(debit * rate,2)) = sum(ROUND(credit * rate,2)),'B','NB') balance_idr from tbl_list_journal where tgl_journal BETWEEN (select tgl_awal from tbl_tgl_tb where bulan = '$bulan_awal' and tahun = '$tahun_awal') and (select tgl_akhir from tbl_tgl_tb where bulan = '$bulan_akhir' and tahun = '$tahun_akhir') group by no_coa)
            jnl on jnl.coa_no = coa.no_coa order by no_coa asc) a group by a.id_ctg4) a GROUP BY a.id_ctg4) b on b.ind_categori4 = a.sub_kategori order by id asc");
 
+        // Beban yang ditanggung pihak berelasi (COA 8.97-8.99) - kategori sendiri, tampil di bawah Laba Bersih
+        $sql8 = mysqli_query($conn2,"select id,sub_kategori,- (total) total,sub_kategori_eng from (select id,ref,sub_kategori,sub_kategori_eng from fs_kategori_laporan where status = 'Y' and kategori in ('BEBAN DITANGGUNG PIHAK BERELASI')) a left JOIN
+           (select id_ctg2,id_ctg4,ind_categori4,((saldo + debit) - credit) total,eng_categori4 from (select id_ctg2,id_ctg4,ind_categori4, sum(saldo) saldo, sum(debit_idr) debit, sum(credit_idr) credit,eng_categori4 from (select id_ctg2,id_ctg4,ind_categori4,eng_categori4,COALESCE(saldo,0) saldo,COALESCE(credit_idr,0) credit_idr,COALESCE(debit_idr,0) debit_idr from
+           (select no_coa nocoa,nama_coa namacoa,$kata_filter as saldo from saldo_awal_tb order by no_coa asc) saldo
+           left join
+           (select no_coa,nama_coa,'' beg_balance,ind_categori1,ind_categori2,ind_categori3,ind_categori4,eng_categori4,id_ctg4,id_ctg2 from mastercoa_v2 order by no_coa asc) coa
+           on coa.no_coa = saldo.nocoa
+           left join
+           (select no_coa coa_no, sum(credit) credit,sum(debit) debit,IF(sum(debit) = sum(credit),'B','NB') balance,sum(ROUND(credit * rate,2)) credit_idr,sum(ROUND(debit * rate,2)) debit_idr,IF(sum(ROUND(debit * rate,2)) = sum(ROUND(credit * rate,2)),'B','NB') balance_idr from tbl_list_journal where tgl_journal BETWEEN (select tgl_awal from tbl_tgl_tb where bulan = '$bulan_awal' and tahun = '$tahun_awal') and (select tgl_akhir from tbl_tgl_tb where bulan = '$bulan_akhir' and tahun = '$tahun_akhir') group by no_coa)
+           jnl on jnl.coa_no = coa.no_coa order by no_coa asc) a group by a.id_ctg4) a GROUP BY a.id_ctg4) b on b.ind_categori4 = a.sub_kategori order by id asc");
+
 
         if($tanggal_akhir < $tanggal_awal){
             $message = "Mohon Masukan Tanggal Filter Yang Benar";
@@ -797,11 +808,32 @@ else{
                 $laba_rugi_bersih_ = '('.number_format(abs($laba_rugi_bersih),2).')';
             }
 
-            echo '<tr class="grand-total">
-            <th class="grand-left">LABA / (RUGI) BERSIH</th>
-            <th class="grand-right">'.$laba_rugi_bersih_.'</th>
+            // Penyesuaian beban yang ditanggung pihak berelasi
+            $beban_berelasi = 0;
+            while ($row8 = mysqli_fetch_array($sql8)) {
+                $beban_berelasi += isset($row8['total']) ? $row8['total'] : 0;
+            }
+            $laba_setelah_berelasi = $laba_rugi_bersih + $beban_berelasi;
+            $fmt = function ($v) { return $v > 0 ? number_format($v,2) : '('.number_format(abs($v),2).')'; };
+
+            echo '<tr class="spacer-small"></tr>
+            <tr class="grand-total">
+            <th class="grand-left">LABA / (RUGI) SEBELUM PENYESUAIAN BEBAN YANG DITANGGUNG PIHAK BERELASI</th>
+            <th class="grand-right">'.$fmt($laba_rugi_bersih).'</th>
             <th class="grand-percent">'.fs1YtdSplPercent($laba_rugi_bersih, $penjualan_bersih).'%</th>
-            <th class="grand-italic">NET INCOME / (LOSS)</th>
+            <th class="grand-italic">NET PROFIT / (LOSS) BEFORE ADJUSTMENT FOR EXPENSES BORNE BY RELATED PARTIES</th>
+            </tr>
+            <tr>
+            <th class="total-left">BEBAN YANG DITANGGUNG PIHAK BERELASI</th>
+            <th class="total-right">'.$fmt($beban_berelasi).'</th>
+            <th class="total-percent">'.fs1YtdSplPercent($beban_berelasi, $penjualan_bersih).'%</th>
+            <th class="total-italic">EXPENSES BORNE BY RELATED PARTIES</th>
+            </tr>
+            <tr class="grand-total">
+            <th class="grand-left">LABA / (RUGI) SETELAH PENYESUAIAN BEBAN YANG DITANGGUNG PIHAK BERELASI</th>
+            <th class="grand-right">'.$fmt($laba_setelah_berelasi).'</th>
+            <th class="grand-percent">'.fs1YtdSplPercent($laba_setelah_berelasi, $penjualan_bersih).'%</th>
+            <th class="grand-italic">NET PROFIT / (LOSS) AFTER ADJUSTMENT FOR EXPENSES BORNE BY RELATED PARTIES</th>
             </tr>';
 
 

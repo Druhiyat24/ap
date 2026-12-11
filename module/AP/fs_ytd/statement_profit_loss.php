@@ -1285,9 +1285,8 @@ function fsYtdSplPercent($nilai, $basis) {
 
         <tr class="spacer-small"></tr>
 
-        <tr class="grand-total">
-          <th class="grand-left">LABA / (RUGI) BERSIH</th>
-          <?php
+        <?php
+          // Laba Bersih: hanya dihitung (CF Indirect pakai $total_lrsp_*), barisnya diganti Sebelum Penyesuaian
           $total_laba_rugi_bersih_nag = $total_laba_rugi_sebelum_pajak_nag + $total_beban_pajak_nag;
           $total_laba_rugi_bersih_nak = $total_laba_rugi_sebelum_pajak_nak + $total_beban_pajak_nak;
           $total_laba_rugi_bersih_all = $total_laba_rugi_sebelum_pajak_all + $total_beban_pajak_all;
@@ -1300,22 +1299,54 @@ function fsYtdSplPercent($nilai, $basis) {
           $per_total_laba_rugi_bersih_nak = fsYtdSplPercent($total_laba_rugi_bersih_nak, $penjualan_bersih_nak);
           $per_total_laba_rugi_bersih_all = fsYtdSplPercent($total_laba_rugi_bersih_all, $penjualan_bersih_all);
 
-          if ($profit_center == 'ALL') {
-            echo "<th class='grand-right'>{$total_lrsp_nag}</th>";
-            echo "<th class='grand-right'>{$per_total_laba_rugi_bersih_nag}%</th>";
-            echo "<th class='grand-right'>{$total_lrsp_nak}</th>";
-            echo "<th class='grand-right'>{$per_total_laba_rugi_bersih_nak}%</th>";
-            echo "<th class='grand-right'>{$total_lrsp_all}</th>";
-            echo "<th class='grand-right'>{$per_total_laba_rugi_bersih_all}%</th>";
-          }elseif ($profit_center == 'NAG') {
-            echo "<th class='grand-right'>{$total_lrsp_nag}</th>";
-            echo "<th class='grand-right'>{$per_total_laba_rugi_bersih_nag}%</th>";
-          }else{
-            echo "<th class='grand-right'>{$total_lrsp_nak}</th>";
-            echo "<th class='grand-right'>{$per_total_laba_rugi_bersih_nak}%</th>";
+        // Penyesuaian beban yang ditanggung pihak berelasi (COA 8.97-8.99).
+        // $total_lrsp_* (dipakai CF Indirect) sengaja tidak diubah.
+        $sql8 = mysqli_query($conn2,"select id, sub_kategori, sum(saldo_akhir_nag) total_nag, sum(saldo_akhir_nak) total_nak, sum(saldo_akhir_all) total_all, sub_kategori_eng from (select id,ref,sub_kategori,sub_kategori_eng from fs_kategori_laporan where status = 'Y' and kategori in ('BEBAN DITANGGUNG PIHAK BERELASI')) a left JOIN
+          (select a.*,sum(b.saldo_akhir) saldo_akhir_nag, sum(c.saldo_akhir) saldo_akhir_nak, sum(b.saldo_akhir + c.saldo_akhir) saldo_akhir_all from 
+          (select no_coa, nama_coa, id_ctg2, id_ctg4, ind_categori4 from mastercoa_v2 a left join (select a.id_ctg5 as id_ctg5A,a.ind_name as indname5,a.eng_name as engname5, b.ind_name as indname4,b.eng_name as engname4, c.ind_name as indname3,c.eng_name as engname3, d.ind_name as indname2,d.eng_name as engname2, e.ind_name as indname1,e.eng_name as engname1 from master_coa_ctg5 a INNER JOIN master_coa_ctg4 b on b.id_ctg4 = a.id_ctg4 INNER JOIN master_coa_ctg3 c on c.id_ctg3 = a.id_ctg3 INNER JOIN master_coa_ctg2 d on d.id_ctg2 = a.id_ctg2 INNER JOIN master_coa_ctg1 e on e.id_ctg1 = a.id_ctg1 GROUP BY a.id_ctg5) b on b.id_ctg5A =a.id_ctg5 GROUP BY no_coa) a 
+          left join 
+          (select no_coa, saldo saldo_awal, debit_idr, credit_idr, (saldo + credit_idr - debit_idr) saldo_akhir from (select a.no_coa, saldo, COALESCE(credit_idr,0) credit_idr, COALESCE(debit_idr,0) debit_idr from (select no_coa ,$kata_filter as saldo from fs_saldo_awal_tb where profit_center = 'NAG' order by no_coa asc) a LEFT JOIN (select profit_center, no_coa, sum(credit) credit,sum(debit) debit,IF(sum(debit) = sum(credit),'B','NB') balance,sum(ROUND(credit * rate,2)) credit_idr,sum(ROUND(debit * rate,2)) debit_idr,IF(sum(ROUND(debit * rate,2)) = sum(ROUND(credit * rate,2)),'B','NB') balance_idr from tbl_list_journal where tgl_journal BETWEEN (select tgl_awal from tbl_tgl_tb where bulan = '$bulan_awal' and tahun = '$tahun_awal') and (select tgl_akhir from tbl_tgl_tb where bulan = '$bulan_akhir' and tahun = '$tahun_akhir') and profit_center = 'NAG' group by no_coa) e on e.no_coa = a.no_coa) a order by no_coa asc) b on b.no_coa = a.no_coa
+          left join 
+          (select no_coa, saldo saldo_awal, debit_idr, credit_idr, (saldo + credit_idr - debit_idr) saldo_akhir from (select a.no_coa, saldo, COALESCE(credit_idr,0) credit_idr, COALESCE(debit_idr,0) debit_idr from (select no_coa ,$kata_filter as saldo from fs_saldo_awal_tb where profit_center = 'NAK' order by no_coa asc) a LEFT JOIN (select profit_center, no_coa, sum(credit) credit,sum(debit) debit,IF(sum(debit) = sum(credit),'B','NB') balance,sum(ROUND(credit * rate,2)) credit_idr,sum(ROUND(debit * rate,2)) debit_idr,IF(sum(ROUND(debit * rate,2)) = sum(ROUND(credit * rate,2)),'B','NB') balance_idr from tbl_list_journal where tgl_journal BETWEEN (select tgl_awal from tbl_tgl_tb where bulan = '$bulan_awal' and tahun = '$tahun_awal') and (select tgl_akhir from tbl_tgl_tb where bulan = '$bulan_akhir' and tahun = '$tahun_akhir') and profit_center = 'NAK' group by no_coa) e on e.no_coa = a.no_coa) a order by no_coa asc) c on c.no_coa = a.no_coa GROUP BY id_ctg4) b on b.ind_categori4 = a.sub_kategori GROUP BY a.id order by id asc");
+        $beban_berelasi = ['nag' => 0, 'nak' => 0, 'all' => 0];
+        while ($row8 = mysqli_fetch_array($sql8)) {
+          $beban_berelasi['nag'] += $row8['total_nag'] ?? 0;
+          $beban_berelasi['nak'] += $row8['total_nak'] ?? 0;
+          $beban_berelasi['all'] += $row8['total_all'] ?? 0;
+        }
+        $laba_sebelum_berelasi = ['nag' => $total_laba_rugi_bersih_nag, 'nak' => $total_laba_rugi_bersih_nak, 'all' => $total_laba_rugi_bersih_all];
+        $laba_setelah_berelasi = [];
+        foreach ($laba_sebelum_berelasi as $k => $v) { $laba_setelah_berelasi[$k] = $v + $beban_berelasi[$k]; }
+        $basis_berelasi = ['nag' => $penjualan_bersih_nag, 'nak' => $penjualan_bersih_nak, 'all' => $penjualan_bersih_all];
+
+        // cetak sel angka + % sesuai pilihan profit center
+        $sel_berelasi = function ($nilai, $kelas) use ($profit_center, $basis_berelasi) {
+          $pcs = ($profit_center == 'ALL') ? ['nag', 'nak', 'all'] : (($profit_center == 'NAG') ? ['nag'] : ['nak']);
+          $out = '';
+          foreach ($pcs as $pc) {
+            $v = $nilai[$pc];
+            $teks = $v > 0 ? number_format($v,2) : '(' . number_format(abs($v),2) . ')';
+            $out .= "<th class='{$kelas}'>{$teks}</th><th class='{$kelas}'>" . fsYtdSplPercent($v, $basis_berelasi[$pc]) . "%</th>";
           }
-          ?>
-          <th class="grand-italic">NET INCOME / (LOSS)</th>
+          return $out;
+        };
+        ?>
+
+        <tr class="spacer-small"></tr>
+        <tr class="grand-total">
+          <th class="grand-left">LABA / (RUGI) SEBELUM PENYESUAIAN BEBAN YANG DITANGGUNG PIHAK BERELASI</th>
+          <?= $sel_berelasi($laba_sebelum_berelasi, 'grand-right'); ?>
+          <th class="grand-italic">NET PROFIT / (LOSS) BEFORE ADJUSTMENT FOR EXPENSES BORNE BY RELATED PARTIES</th>
+        </tr>
+        <tr>
+          <th class="total-left">BEBAN YANG DITANGGUNG PIHAK BERELASI</th>
+          <?= $sel_berelasi($beban_berelasi, 'total-right'); ?>
+          <th class="total-italic">EXPENSES BORNE BY RELATED PARTIES</th>
+        </tr>
+        <tr class="grand-total">
+          <th class="grand-left">LABA / (RUGI) SETELAH PENYESUAIAN BEBAN YANG DITANGGUNG PIHAK BERELASI</th>
+          <?= $sel_berelasi($laba_setelah_berelasi, 'grand-right'); ?>
+          <th class="grand-italic">NET PROFIT / (LOSS) AFTER ADJUSTMENT FOR EXPENSES BORNE BY RELATED PARTIES</th>
         </tr>
         </tbody>
 

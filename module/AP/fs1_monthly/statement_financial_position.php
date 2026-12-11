@@ -333,6 +333,7 @@ $lineDefs = [
     '311' => ['Modal saham', 'Capital Stock'],
     '312' => ['Tambahan Modal Disetor', 'Paid in Capital'],
     '318' => ['Saldo laba di tahan', 'Retained earnings'],
+    '320' => ['Akumulasi Beban Ditanggung Pihak Berelasi', 'Accumulated expense covered by related party'], // COA 3.31.01
 ];
 
 $lineByMonth = []; // [id_ctg4][month_label] => float
@@ -368,7 +369,7 @@ $asetLancarIds = ['111', '113', '114', '115', '116', '117', '118'];
 $asetTidakLancarIds = ['112', '121', '122', '129'];
 $liabJPendekIds = ['212', '211', '215', '214', '219', '213'];
 $liabJPanjangIds = ['221'];
-$ekuitasIds = ['311', '312', '318'];
+$ekuitasIds = ['311', '312', '318', '320'];
 
 $totalAsetLancar = fs1sfpSumIds($lineByMonth, $asetLancarIds, $zeroByMonth);
 $totalAsetTidakLancar = fs1sfpSumIds($lineByMonth, $asetTidakLancarIds, $zeroByMonth);
@@ -482,6 +483,7 @@ $jumlahLiabDanEkuitas = fs1mSfpAddByMonth(fs1mSfpAddByMonth($totalLiabJPendek, $
         fs1sfpItemRow('Tambahan Modal Disetor', 'Paid in Capital', $lineByMonth['312'], $months);
         fs1sfpItemRow('Saldo laba di tahan', 'Retained earnings', $lineByMonth['318'], $months);
         fs1sfpItemRow('Pendapatan Komprehensif Lain-lain', 'Other Comprehensive Income', $zeroByMonth, $months);
+        fs1sfpItemRow($lineDefs['320'][0], $lineDefs['320'][1], $lineByMonth['320'], $months);
         fs1sfpItemRow('Laba Tahun Berjalan', 'Profit of the year', $labaByMonth, $months);
         fs1sfpTotalRow('Jumlah Ekuitas', 'Total Equity', $totalEkuitas, $months);
         fs1mSpacerRow($monthCount, 'spacer-small');

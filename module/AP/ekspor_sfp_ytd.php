@@ -769,6 +769,27 @@
             <td style="text-align: right;vertical-align: middle;width: 16%;">0.00</td>
             <td style="text-align: right;vertical-align: middle;width: 27%;"><i>Other Comprehensive Income</i></td>
         </tr>
+<tr>
+            <td style="text-align: left;vertical-align: middle;width: 27%;">Akumulasi Beban Ditanggung Pihak Berelasi</td>
+            <td style="text-align: right;vertical-align: middle;width: 16%;">
+                <?php 
+                $sql = mysqli_query($conn2,"select id_ctg2,id_ctg4,ind_categori4,((saldo + debit) - credit) total,eng_categori4 from (select id_ctg2,id_ctg4,ind_categori4, sum(saldo) saldo, sum(debit_idr) debit, sum(credit_idr) credit,eng_categori4 from (select id_ctg2,id_ctg4,ind_categori4,eng_categori4,COALESCE(saldo,0) saldo,COALESCE(credit_idr,0) credit_idr,COALESCE(debit_idr,0) debit_idr from 
+                    (select no_coa nocoa,nama_coa namacoa,$kata_filter as saldo from saldo_awal_tb order by no_coa asc) saldo
+                    left join
+                    (select no_coa,nama_coa,'' beg_balance,ind_categori1,ind_categori2,ind_categori3,ind_categori4,eng_categori4,id_ctg4,id_ctg2 from mastercoa_v2 order by no_coa asc) coa
+                    on coa.no_coa = saldo.nocoa
+                    left join
+                    (select no_coa coa_no, sum(credit) credit,sum(debit) debit,IF(sum(debit) = sum(credit),'B','NB') balance,sum(ROUND(credit * rate,2)) credit_idr,sum(ROUND(debit * rate,2)) debit_idr,IF(sum(ROUND(debit * rate,2)) = sum(ROUND(credit * rate,2)),'B','NB') balance_idr from tbl_list_journal where tgl_journal BETWEEN (select tgl_awal from tbl_tgl_tb where bulan = '$bulan_awal' and tahun = '$tahun_awal') and (select tgl_akhir from tbl_tgl_tb where bulan = '$bulan_akhir' and tahun = '$tahun_akhir') group by no_coa) 
+                    jnl on jnl.coa_no = coa.no_coa order by no_coa asc) a group by a.id_ctg4) a where a.id_ctg4 = '320'");
+
+                $row = mysqli_fetch_array($sql);
+                $total = isset($row['total']) ? $row['total'] : 0;
+                $total_ = number_format($total,2);
+                echo $total_;
+                ?>
+            </td>
+            <td style="text-align: right;vertical-align: middle;width: 27%;"><i>Accumulated expense covered by related party</i></td>
+        </tr>
         <tr>
             <td style="text-align: left;vertical-align: middle;width: 27%;">Laba Tahun Berjalan</td>
             <td style="text-align: right;vertical-align: middle;width: 16%;">
@@ -806,7 +827,7 @@
                     on coa.no_coa = saldo.nocoa
                     left join
                     (select no_coa coa_no, sum(credit) credit,sum(debit) debit,IF(sum(debit) = sum(credit),'B','NB') balance,sum(ROUND(credit * rate,2)) credit_idr,sum(ROUND(debit * rate,2)) debit_idr,IF(sum(ROUND(debit * rate,2)) = sum(ROUND(credit * rate,2)),'B','NB') balance_idr from tbl_list_journal where tgl_journal BETWEEN (select tgl_awal from tbl_tgl_tb where bulan = '$bulan_awal' and tahun = '$tahun_awal') and (select tgl_akhir from tbl_tgl_tb where bulan = '$bulan_akhir' and tahun = '$tahun_akhir') group by no_coa) 
-                    jnl on jnl.coa_no = coa.no_coa order by no_coa asc) a group by a.id_ctg4) a where a.id_ctg4 IN ('311','312','318')) a");
+                    jnl on jnl.coa_no = coa.no_coa order by no_coa asc) a group by a.id_ctg4) a where a.id_ctg4 IN ('311','312','318','320')) a");
 
                 $row = mysqli_fetch_array($sql);
                 $total = isset($row['total']) ? $row['total'] : 0;
@@ -869,7 +890,7 @@
                     on coa.no_coa = saldo.nocoa
                     left join
                     (select no_coa coa_no, sum(credit) credit,sum(debit) debit,IF(sum(debit) = sum(credit),'B','NB') balance,sum(ROUND(credit * rate,2)) credit_idr,sum(ROUND(debit * rate,2)) debit_idr,IF(sum(ROUND(debit * rate,2)) = sum(ROUND(credit * rate,2)),'B','NB') balance_idr from tbl_list_journal where tgl_journal BETWEEN (select tgl_awal from tbl_tgl_tb where bulan = '$bulan_awal' and tahun = '$tahun_awal') and (select tgl_akhir from tbl_tgl_tb where bulan = '$bulan_akhir' and tahun = '$tahun_akhir') group by no_coa) 
-                    jnl on jnl.coa_no = coa.no_coa order by no_coa asc) a group by a.id_ctg4) a where a.id_ctg4 IN ('311','312','318')) a");
+                    jnl on jnl.coa_no = coa.no_coa order by no_coa asc) a group by a.id_ctg4) a where a.id_ctg4 IN ('311','312','318','320')) a");
 
                 $row3 = mysqli_fetch_array($sql3);
                 $total3 = isset($row3['total']) ? $row3['total'] : 0;

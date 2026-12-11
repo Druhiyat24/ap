@@ -404,14 +404,39 @@ foreach ($blocks as $block) {
                 $runningByMonth[$m['label']] += $blockTotalByMonth[$m['label']];
             }
 
-            echo '<tr class="grand-total" data-en="' . htmlspecialchars($block['runningLabelEn']) . '"><th class="grand-left sfpm-freeze-left">' . htmlspecialchars($block['runningLabel']) . '</th>'
-               . fs1mRenderRow($months, $runningByMonth, 'th', 'grand-right')
-               . '</tr>';
-
+            // Blok terakhir (Laba Bersih) tidak dicetak: diganti baris Sebelum Penyesuaian di bawah
             if ($blockIndex !== $blockCount) {
+                echo '<tr class="grand-total" data-en="' . htmlspecialchars($block['runningLabelEn']) . '"><th class="grand-left sfpm-freeze-left">' . htmlspecialchars($block['runningLabel']) . '</th>'
+                   . fs1mRenderRow($months, $runningByMonth, 'th', 'grand-right')
+                   . '</tr>';
                 fs1mSpacerRow($monthCount);
             }
         }
+
+        // Penyesuaian beban yang ditanggung pihak berelasi (COA 8.97-8.99)
+        $bebanBerelasiByMonth = [];
+        $labaSetelahByMonth = [];
+        foreach ($months as $m) {
+            $bebanBerelasiByMonth[$m['label']] = 0.0;
+        }
+        foreach (fs1mGetCategoryTotals($conn2, 'BEBAN DITANGGUNG PIHAK BERELASI', $tahun_akhir) as $row) {
+            foreach ($months as $m) {
+                $bebanBerelasiByMonth[$m['label']] += (float) ($row['saldo_' . $m['bulan_key']] ?? 0);
+            }
+        }
+        foreach ($months as $m) {
+            $labaSetelahByMonth[$m['label']] = $runningByMonth[$m['label']] + $bebanBerelasiByMonth[$m['label']];
+        }
+        fs1mSpacerRow($monthCount);
+        echo '<tr class="grand-total" data-en="NET PROFIT / (LOSS) BEFORE ADJUSTMENT FOR EXPENSES BORNE BY RELATED PARTIES"><th class="grand-left sfpm-freeze-left">LABA / (RUGI) SEBELUM PENYESUAIAN BEBAN YANG DITANGGUNG PIHAK BERELASI</th>'
+           . fs1mRenderRow($months, $runningByMonth, 'th', 'grand-right')
+           . '</tr>';
+        echo '<tr data-en="EXPENSES BORNE BY RELATED PARTIES"><th class="total-left sfpm-freeze-left">BEBAN YANG DITANGGUNG PIHAK BERELASI</th>'
+           . fs1mRenderRow($months, $bebanBerelasiByMonth, 'th', 'item-right')
+           . '</tr>';
+        echo '<tr class="grand-total" data-en="NET PROFIT / (LOSS) AFTER ADJUSTMENT FOR EXPENSES BORNE BY RELATED PARTIES"><th class="grand-left sfpm-freeze-left">LABA / (RUGI) SETELAH PENYESUAIAN BEBAN YANG DITANGGUNG PIHAK BERELASI</th>'
+           . fs1mRenderRow($months, $labaSetelahByMonth, 'th', 'grand-right')
+           . '</tr>';
         ?>
       </table>
     </div>

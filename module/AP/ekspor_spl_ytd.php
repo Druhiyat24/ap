@@ -183,6 +183,17 @@
          on coa.no_coa = saldo.nocoa
          left join
          (select no_coa coa_no, sum(credit) credit,sum(debit) debit,IF(sum(debit) = sum(credit),'B','NB') balance,sum(ROUND(credit * rate,2)) credit_idr,sum(ROUND(debit * rate,2)) debit_idr,IF(sum(ROUND(debit * rate,2)) = sum(ROUND(credit * rate,2)),'B','NB') balance_idr from tbl_list_journal where tgl_journal BETWEEN (select tgl_awal from tbl_tgl_tb where bulan = '$bulan_awal' and tahun = '$tahun_awal') and (select tgl_akhir from tbl_tgl_tb where bulan = '$bulan_akhir' and tahun = '$tahun_akhir') group by no_coa) 
+         jnl on jnl.coa_no = coa.no_coa order by no_coa asc) a group by a.id_ctg4) a GROUP BY a.id_ctg4) b on b.ind_categori4 = a.sub_kategori order by id asc");
+
+        // Beban yang ditanggung pihak berelasi (COA 8.97-8.99)
+        $sql8 = mysqli_query($conn2,"select id,sub_kategori,- (total) total,sub_kategori_eng from (select id,ref,sub_kategori,sub_kategori_eng from fs_kategori_laporan where status = 'Y' and kategori in ('BEBAN DITANGGUNG PIHAK BERELASI')) a left JOIN
+         (select id_ctg2,id_ctg4,ind_categori4,((saldo + debit) - credit) total,eng_categori4 from (select id_ctg2,id_ctg4,ind_categori4, sum(saldo) saldo, sum(debit_idr) debit, sum(credit_idr) credit,eng_categori4 from (select id_ctg2,id_ctg4,ind_categori4,eng_categori4,COALESCE(saldo,0) saldo,COALESCE(credit_idr,0) credit_idr,COALESCE(debit_idr,0) debit_idr from 
+         (select no_coa nocoa,nama_coa namacoa,$kata_filter as saldo from saldo_awal_tb order by no_coa asc) saldo
+         left join
+         (select no_coa,nama_coa,'' beg_balance,ind_categori1,ind_categori2,ind_categori3,ind_categori4,eng_categori4,id_ctg4,id_ctg2 from mastercoa_v2 order by no_coa asc) coa
+         on coa.no_coa = saldo.nocoa
+         left join
+         (select no_coa coa_no, sum(credit) credit,sum(debit) debit,IF(sum(debit) = sum(credit),'B','NB') balance,sum(ROUND(credit * rate,2)) credit_idr,sum(ROUND(debit * rate,2)) debit_idr,IF(sum(ROUND(debit * rate,2)) = sum(ROUND(credit * rate,2)),'B','NB') balance_idr from tbl_list_journal where tgl_journal BETWEEN (select tgl_awal from tbl_tgl_tb where bulan = '$bulan_awal' and tahun = '$tahun_awal') and (select tgl_akhir from tbl_tgl_tb where bulan = '$bulan_akhir' and tahun = '$tahun_akhir') group by no_coa) 
          jnl on jnl.coa_no = coa.no_coa order by no_coa asc) a group by a.id_ctg4) a GROUP BY a.id_ctg4) b on b.ind_categori4 = a.sub_kategori order by id asc"); 
 
         $no = 01;
@@ -556,13 +567,29 @@
         <th style="text-align: right;vertical-align: middle;width: 13%;"></th>
         <th style="text-align: right;vertical-align: middle;width: 7%;"></th>
         <th style="text-align: right;vertical-align: middle;width: 27%;"><b><i></i></b></th>
-        </tr>
-        <tr style="line-height: 40px;">
-        <th style="text-align: left;vertical-align: middle;width: 27%;">LABA / (RUGI) BERSIH</th>
-        <th style="text-align: right;vertical-align: middle;width: 16%;border-top:3px solid #000000;">'.$laba_rugi_bersih_.'</th>
-        <th style="text-align: right;vertical-align: middle;width: 7%;border-top:3px solid #000000;">'.number_format(($laba_rugi_bersih / $penjualan_bersih * 100),2).'%</th>
-        <th style="text-align: right;vertical-align: middle;width: 27%;">NET INCOME / (LOSS)</th> 
         </tr>';
+
+        // Penyesuaian beban yang ditanggung pihak berelasi
+        $beban_berelasi = 0;
+        while ($row8 = mysqli_fetch_array($sql8)) {
+            $beban_berelasi += isset($row8['total']) ? $row8['total'] : 0;
+        }
+        $laba_setelah_berelasi = $laba_rugi_bersih + $beban_berelasi;
+        $baris_berelasi = [
+            ['LABA / (RUGI) SEBELUM PENYESUAIAN BEBAN YANG DITANGGUNG PIHAK BERELASI', $laba_rugi_bersih, 'NET PROFIT / (LOSS) BEFORE ADJUSTMENT FOR EXPENSES BORNE BY RELATED PARTIES', 'border-top:3px solid #000000;'],
+            ['BEBAN YANG DITANGGUNG PIHAK BERELASI', $beban_berelasi, 'EXPENSES BORNE BY RELATED PARTIES', ''],
+            ['LABA / (RUGI) SETELAH PENYESUAIAN BEBAN YANG DITANGGUNG PIHAK BERELASI', $laba_setelah_berelasi, 'NET PROFIT / (LOSS) AFTER ADJUSTMENT FOR EXPENSES BORNE BY RELATED PARTIES', 'border-top:3px solid #000000;'],
+        ];
+        foreach ($baris_berelasi as $b) {
+            $teks = $b[1] > 0 ? number_format($b[1],2) : '('.number_format(abs($b[1]),2).')';
+            $persen = $penjualan_bersih != 0 ? number_format(($b[1] / $penjualan_bersih * 100),2) : '0.00';
+            echo '<tr style="line-height: 40px;">
+            <th style="text-align: left;vertical-align: middle;width: 27%;">'.$b[0].'</th>
+            <th style="text-align: right;vertical-align: middle;width: 16%;'.$b[3].'">'.$teks.'</th>
+            <th style="text-align: right;vertical-align: middle;width: 7%;'.$b[3].'">'.$persen.'%</th>
+            <th style="text-align: right;vertical-align: middle;width: 27%;">'.$b[2].'</th>
+            </tr>';
+        }
 
         ?>
 

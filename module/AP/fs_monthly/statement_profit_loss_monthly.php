@@ -514,14 +514,47 @@ $GLOBALS['sfpmYtdStartIdx'] = count($periods) * $pcColCount2;
                 }
             }
 
-            echo '<tr class="grand-total" data-en="' . htmlspecialchars($block['runningLabelEn']) . '"><th class="grand-left sfpm-freeze-left">' . htmlspecialchars($block['runningLabel']) . '</th>'
-               . sfpmRenderRowValuesWithPercent($runningRow, $runningPercent, $periods, $pcCols, 'th', 'grand-right')
-               . '</tr>';
-
+            // Blok terakhir (Laba Bersih) tidak dicetak: diganti baris Sebelum Penyesuaian di bawah
             if ($blockIndex !== $blockCount) {
+                echo '<tr class="grand-total" data-en="' . htmlspecialchars($block['runningLabelEn']) . '"><th class="grand-left sfpm-freeze-left">' . htmlspecialchars($block['runningLabel']) . '</th>'
+                   . sfpmRenderRowValuesWithPercent($runningRow, $runningPercent, $periods, $pcCols, 'th', 'grand-right')
+                   . '</tr>';
                 sfpmSpacerRow($valueColCount, $pcColCount2);
             }
         }
+
+        // Penyesuaian beban yang ditanggung pihak berelasi (COA 8.97-8.99)
+        $bebanBerelasi = []; $labaSebelum = []; $labaSetelah = [];
+        $pctBeban = []; $pctSebelum = []; $pctSetelah = [];
+        foreach ($periodsYtd as $p) {
+            $rowsBeban = fsGetCategoryTotals(
+                $conn2, ['BEBAN DITANGGUNG PIHAK BERELASI'], $p['dari_bulan'], $p['dari_tahun'], $p['bulan'], $p['tahun'], $kata_filter, true, true
+            );
+            foreach ($pcCols as $pcCol) {
+                $v = 0.0;
+                foreach ($rowsBeban as $r) {
+                    $v += (float) ($r['total_' . strtolower($pcCol)] ?? 0);
+                }
+                $sebelum = $runningTotalPerMonth[$p['label']][$pcCol] ?? 0;
+                $bebanBerelasi[$p['label']][$pcCol] = $v;
+                $labaSebelum[$p['label']][$pcCol] = $sebelum;
+                $labaSetelah[$p['label']][$pcCol] = $sebelum + $v;
+                $base = $netSalesByPeriod[$p['label']][$pcCol] ?? 0.0;
+                $pctBeban[$p['label']][$pcCol] = $base != 0.0 ? ($v / $base * 100) : 0.0;
+                $pctSebelum[$p['label']][$pcCol] = $base != 0.0 ? ($sebelum / $base * 100) : 0.0;
+                $pctSetelah[$p['label']][$pcCol] = $base != 0.0 ? (($sebelum + $v) / $base * 100) : 0.0;
+            }
+        }
+        sfpmSpacerRow($valueColCount, $pcColCount2);
+        echo '<tr class="grand-total" data-en="NET PROFIT / (LOSS) BEFORE ADJUSTMENT FOR EXPENSES BORNE BY RELATED PARTIES"><th class="grand-left sfpm-freeze-left">LABA / (RUGI) SEBELUM PENYESUAIAN BEBAN YANG DITANGGUNG PIHAK BERELASI</th>'
+           . sfpmRenderRowValuesWithPercent($labaSebelum, $pctSebelum, $periods, $pcCols, 'th', 'grand-right')
+           . '</tr>';
+        echo '<tr data-en="EXPENSES BORNE BY RELATED PARTIES"><th class="total-left sfpm-freeze-left">BEBAN YANG DITANGGUNG PIHAK BERELASI</th>'
+           . sfpmRenderRowValuesWithPercent($bebanBerelasi, $pctBeban, $periods, $pcCols, 'th', 'item-right')
+           . '</tr>';
+        echo '<tr class="grand-total" data-en="NET PROFIT / (LOSS) AFTER ADJUSTMENT FOR EXPENSES BORNE BY RELATED PARTIES"><th class="grand-left sfpm-freeze-left">LABA / (RUGI) SETELAH PENYESUAIAN BEBAN YANG DITANGGUNG PIHAK BERELASI</th>'
+           . sfpmRenderRowValuesWithPercent($labaSetelah, $pctSetelah, $periods, $pcCols, 'th', 'grand-right')
+           . '</tr>';
         ?>
       </table>
     </div>
