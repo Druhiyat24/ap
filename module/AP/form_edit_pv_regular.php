@@ -220,6 +220,21 @@ if ($pf_pc !== '') {
                             <input type="hidden" name="bpbvalue" id="bpbvalue" value="">
                         </div>
 
+                        <!-- PPh header: dipilih -> baris BPB yang diceklis ikut; baris tetap bisa diubah -->
+                        <div class="col-md-2 mb-3">
+                            <label for="pph_header"><b>Tax (PPh)</b></label>
+                            <select class="form-control form-control-sm" name="pph_header" id="pph_header">
+                                <option value="">-</option>
+                                <option data-idtax="0" value="0">Non PPH</option>
+                                <?php
+                                $q_pph_h = mysqli_query($conn2,"select idtax, kriteria, percentage from mtax where category_tax = 'PPH'");
+                                while ($r_pph_h = mysqli_fetch_array($q_pph_h)) {
+                                    echo '<option data-idtax="'.$r_pph_h['idtax'].'" value="'.$r_pph_h['percentage'].'">'.$r_pph_h['kriteria'].'</option>';
+                                }
+                                ?>
+                            </select>
+                        </div>
+
                         <!-- Filter BPB Date untuk menambah BPB (mirror create): cari BPB
                              tersedia utk supplier ini pada rentang tanggal, lalu ceklis. -->
                         <div class="col-md-3 mb-3">
@@ -3173,6 +3188,34 @@ $(document).ready(function (){
 <!--<script src="//netdna.bootstrapcdn.com/bootstrap/3.2.0/js/bootstrap.min.js"></script>
     <script src="//code.jquery.com/jquery-1.11.1.min.js"></script>-->
 
+<script type="text/javascript">
+// PPh header: isi PPh baris BPB yang diceklis. Baris tetap bisa diubah sendiri.
+// Dicocokkan lewat data-idtax (bukan persentase) krn persentase bisa kembar.
+function pphHeaderTerapkan($rows) {
+    var idtax = $('#pph_header option:selected').attr('data-idtax');
+    if (typeof idtax === 'undefined') { return; } // header "-" = tidak mengatur
+    $rows.each(function () {
+        var $sel = $(this).find('select.combo_pph_edit');
+        var $opt = $sel.find('option').filter(function () { return $(this).attr('data-idtax') == idtax; }).first();
+        if ($opt.length) {
+            $sel.find('option').prop('selected', false);
+            $opt.prop('selected', true);
+        }
+    });
+    // hitung ulang total PPh (handler change .combo_pph_edit yang sudah ada)
+    $('select.combo_pph_edit').first().trigger('change');
+}
+
+// header diganti -> semua baris yang sudah diceklis ikut
+$(document).on('change', '#pph_header', function () {
+    pphHeaderTerapkan($('input.select_edit[type=checkbox]:checked').closest('tr'));
+});
+
+// baris baru diceklis -> ikut header
+$(document).on('change', 'input.select_edit[type=checkbox]', function () {
+    if (this.checked) { pphHeaderTerapkan($(this).closest('tr')); }
+});
+</script>
 </body>
 
 </html>
