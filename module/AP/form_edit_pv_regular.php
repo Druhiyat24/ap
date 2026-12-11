@@ -3193,16 +3193,26 @@ $(document).ready(function (){
 // Dicocokkan lewat data-idtax (bukan persentase) krn persentase bisa kembar.
 function pphHeaderTerapkan($rows) {
     var idtax = $('#pph_header option:selected').attr('data-idtax');
-    if (typeof idtax === 'undefined') { return; } // header "-" = tidak mengatur
-    $rows.each(function () {
-        var $sel = $(this).find('select.combo_pph_edit');
-        var $opt = $sel.find('option').filter(function () { return $(this).attr('data-idtax') == idtax; }).first();
-        if ($opt.length) {
+    if (typeof idtax === 'undefined') {
+        // header kembali "-" -> semua baris yang pernah diatur header dikembalikan ke PPh awalnya
+        $('#mytable select.combo_pph_edit').each(function () {
+            var asal = $(this).data('pph-asal');
+            if (typeof asal === 'undefined') { return; }
+            this.selectedIndex = asal;
+            $(this).removeData('pph-asal');
+        });
+    } else {
+        $rows.each(function () {
+            var $sel = $(this).find('select.combo_pph_edit');
+            var $opt = $sel.find('option').filter(function () { return $(this).attr('data-idtax') == idtax; }).first();
+            if (!$opt.length) { return; }
+            // simpan PPh awal baris (sekali saja) supaya bisa dikembalikan saat header "-"
+            if (typeof $sel.data('pph-asal') === 'undefined') { $sel.data('pph-asal', $sel[0].selectedIndex); }
             $sel.find('option').prop('selected', false);
             $opt.prop('selected', true);
-        }
-    });
-    // hitung ulang total PPh (handler change .combo_pph_edit yang sudah ada)
+        });
+    }
+    // hitung ulang total PPh (handler change yang sudah ada)
     $('select.combo_pph_edit').first().trigger('change');
 }
 
@@ -3213,7 +3223,7 @@ $(document).on('change', '#pph_header', function () {
 
 // baris baru diceklis -> ikut header
 $(document).on('change', 'input.select_edit[type=checkbox]', function () {
-    if (this.checked) { pphHeaderTerapkan($(this).closest('tr')); }
+    if (this.checked && $('#pph_header').val() !== '') { pphHeaderTerapkan($(this).closest('tr')); }
 });
 </script>
 </body>
