@@ -71,7 +71,9 @@ $jml_total = isset($rowl17['total']) ? $rowl17['total'] : 0;
             // Sama seperti Adjustment di PDF: pakai nilai asli (bisa negatif),
             // bukan dipaksa positif - supaya tandanya tidak menyesatkan.
             $potong = $jml_potong;
-            $potong_display = ($potong >= 1)
+            // ambangnya "> 0", BUKAN ">= 1" - adjustment positif PECAHAN (mis.
+            // 0,70) dulu tampil "( - 0,70 )" walau nilainya menambah.
+            $potong_display = ($potong > 0)
                 ? number_format($potong, 2)
                 : '( - '.number_format(abs($potong), 2).' )';
             // Total final selalu dari kontrabon_h.total (sama dengan Grand Total di PDF).

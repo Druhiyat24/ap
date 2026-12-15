@@ -431,7 +431,10 @@ $bank_currency = $row_bank['bank_currency'];
 			<td style="width:1%">:</td>
 			<td style="text-align:right;">
 
-				<?php if($potong >= 1) {
+				<?php /* ambangnya "> 0", BUKAN ">= 1" - adjustment positif PECAHAN
+				   (mis. 0,70) dulu jatuh ke cabang minus dan tercetak "( - 0,70 )",
+				   padahal Total-nya sudah benar karena memakai nilai mentah. */ ?>
+				<?php if($potong > 0) {
 					echo $curr." ".number_format($potong, 2)."";
 				}else{
 					echo $curr." ( - ".number_format(abs($potong), 2)." )";
