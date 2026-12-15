@@ -157,6 +157,36 @@ function fxApKodePc($peta, $tulisan) {
     return isset($peta[$k]) ? $peta[$k] : $k;
 }
 
+// COA yang profit center-nya DIPAKSA waktu mengumpulkan saldo & mutasi.
+//
+// Untuk akun yang jelas milik SATU divisi tapi punya beberapa baris jurnal
+// lama ber-profit center keliru. Revaluasi dihitung per (profit center x
+// COA), jadi tanpa paksaan ini satu saldo terbelah dua divisi dan
+// direvaluasi DUA KALI dengan arah berlawanan - hasilnya dua baris nyaris
+// sama besar yang saling meniadakan, dan laba-rugi selisih kurs tiap divisi
+// jadi salah walau totalnya benar.
+//
+// INI TIDAK MENGUBAH JURNAL APA PUN - hanya cara FX-AP mengelompokkan saat
+// menghitung. Dipilih karena baris yang keliru ada di periode yang sudah
+// Closed (diminta pemakai 15 Des 2026: "saya ngga mau ubah jurnal").
+// Riwayat & daftar barisnya ada di menu-docs.
+function fxApPcPaksa() {
+    return array(
+        // GR benang - akun milik Knitting. 10 baris reklas di
+        // GM/NAG/0825/00082, 0426/00022 dan 0726/00013 ber-PC NAG.
+        '2.10.11' => 'NAK',
+    );
+}
+
+// Profit center efektif sebuah baris: hasil fxApKodePc(), kecuali COA-nya
+// terdaftar di fxApPcPaksa().
+function fxApPcEfektif($peta, $tulisan, $coa) {
+    $paksa = fxApPcPaksa();
+    $c = trim((string) $coa);
+    if (isset($paksa[$c])) { return $paksa[$c]; }
+    return fxApKodePc($peta, $tulisan);
+}
+
 
 // ------------------------------------------------------------------ kurs --
 
@@ -226,7 +256,7 @@ function fxApSaldoAwal($conn, $perTanggal, $peta) {
         while ($r = mysqli_fetch_assoc($q)) {
             if (strtoupper(trim($r['curr'])) !== FXAP_CURR) { continue; }
             if (trim((string) $r['no_coa']) === '') { continue; }
-            $kunci = fxApKodePc($peta, $r['profit_center']) . '|' . trim($r['no_coa']);
+            $kunci = fxApPcEfektif($peta, $r['profit_center'], $r['no_coa']) . '|' . trim($r['no_coa']);
             if (!isset($saldo[$kunci])) { $saldo[$kunci] = 0.0; }
             $saldo[$kunci] += (float) $r['saldo_akhir'];
         }
@@ -263,7 +293,7 @@ function fxApMutasi($conn, $start, $end, $daftarCoa, $peta) {
             and no_coa in (" . implode(',', $in) . ")
           group by tgl_journal, profit_center, no_coa");
     while ($r = mysqli_fetch_assoc($q)) {
-        $kunci = fxApKodePc($peta, $r['profit_center']) . '|' . trim($r['no_coa']);
+        $kunci = fxApPcEfektif($peta, $r['profit_center'], $r['no_coa']) . '|' . trim($r['no_coa']);
         $mutasi[$r['tgl_journal']][$kunci] = array(
             'usd' => (float) $r['kr']     - (float) $r['db'],
             'idr' => (float) $r['kr_idr'] - (float) $r['db_idr'],
