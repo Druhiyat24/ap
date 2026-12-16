@@ -1,10 +1,12 @@
 <?php
-/* Other Receivable 1.34.05 - selisih kurs BPB valas.
+/* Other Receivable jalur BPB (1.34.05 + 1.34.71) - selisih kurs BPB valas.
    Berlaku utk alokasi mulai 1 Nov 2026 (periode sebelumnya tidak berubah).
    Kalau USD BPB sudah habis dialokasi, sisa rupiahnya = selisih kurs
    (kurs BPB vs kurs alokasi) -> masuk kolom Forex, Ending jadi 0.
    Dipakai other_receivable_report.php & ekspor_or_report_material.php.
    Penjelasan lengkap di menu-docs (Other Receivable Report). */
+
+include_once 'or_coa.php';
 
 if (!function_exists('orFxAlokasi')) {
 
@@ -25,7 +27,7 @@ if (!function_exists('orFxAlokasi')) {
                     if(f.amount > c.amount, c.amount, f.amount) usd
                 from (select no_dn, nm_memo, sum(value) value, sum(amount) amount from tbl_debitnote_det
                       where nm_memo != '' and id_memo_det = '' group by no_dn, nm_memo) c
-                inner join tbl_alokasi_detail f on f.no_ref = c.no_dn and f.coa = '1.34.05'
+                inner join tbl_alokasi_detail f on f.no_ref = c.no_dn and f.coa in (" . orCoaBpbSql() . ")
                 inner join tbl_alokasi g on g.no_alk = f.no_alk
                 where g.status != 'Cancel' and g.tgl_alk <= '$end') a
             group by nm_memo
