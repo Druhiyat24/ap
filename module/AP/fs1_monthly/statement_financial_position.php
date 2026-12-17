@@ -319,6 +319,7 @@ $lineDefs = [
     '116' => ['Uang muka pembelian', 'Advances'],
     '117' => ['Biaya dibayar dimuka', 'Prepaid expenses'],
     '118' => ['Pajak dibayar dimuka', 'Prepaid taxes'],
+    '119' => ['Uang jaminan', 'Security deposits'], // COA 1.54.01
     '112' => ['Investasi', 'Investment'],
     '121' => ['Aset tetap', 'Fixed assets'],
     '122' => ['Aset takberwujud', 'Intangible assets'],
@@ -365,7 +366,7 @@ function fs1sfpSumIds($lineByMonth, $ids, $zeroByMonth) {
     return $out;
 }
 
-$asetLancarIds = ['111', '113', '114', '115', '116', '117', '118'];
+$asetLancarIds = ['111', '113', '114', '115', '116', '117', '118', '119'];
 $asetTidakLancarIds = ['112', '121', '122', '129'];
 $liabJPendekIds = ['212', '211', '215', '214', '219', '213'];
 $liabJPanjangIds = ['221'];
