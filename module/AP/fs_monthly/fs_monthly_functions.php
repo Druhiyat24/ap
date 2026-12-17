@@ -85,6 +85,7 @@ function fsMonthlyGetPrevPeriod($bulan_awal, $tahun_awal) {
 // bukan typo, memang begitu formula yang sudah berjalan di fs_ytd), sedangkan
 // $creditNormal=true pakai (saldo + credit - debit) seperti dipakai SPL untuk
 // akun pendapatan/beban.
+require_once __DIR__ . '/../fs_spl_biaya_produksi.php'; // baris SPL Biaya produksi
 function fsGetCategoryTotals($conn2, $kategoriList, $bulan_awal, $tahun_awal, $bulan_akhir, $tahun_akhir, $kata_filter, $creditNormal = false, $tanpaSaldoAwal = false) {
     // $tanpaSaldoAwal: dipakai laporan ARUS (SPL) yang kolom bulannya berisi
     // mutasi bulan itu saja - saldo awal tidak boleh ikut, kalau tidak nilainya
@@ -122,7 +123,7 @@ function fsGetCategoryTotals($conn2, $kategoriList, $bulan_awal, $tahun_awal, $b
         left JOIN (
             select a.*, sum(b.saldo_akhir) saldo_akhir_nag, sum(c.saldo_akhir) saldo_akhir_nak, sum(b.saldo_akhir + c.saldo_akhir) saldo_akhir_all
             from (
-                select no_coa, nama_coa, id_ctg2, id_ctg4, ind_categori4
+                select no_coa, nama_coa, id_ctg2, " . fsSplKolomKat4('a') . "
                 from mastercoa_v2 a
                 left join (
                     select a.id_ctg5 as id_ctg5A, b.ind_name as indname4, c.ind_name as indname3,

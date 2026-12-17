@@ -132,7 +132,7 @@ function fs1mMonthlyJoinChain($tahun_akhir) {
     // 220: "...) des on des.coa_no = coa.no_coa"), dipertahankan sama di
     // sini. Kolom saldo_dec (nama kolom, BUKAN alias tabel) tetap aman.
     $aliasOverride = ['dec' => 'des'];
-    $sql = "(select no_coa,nama_coa,'' beg_balance,ind_categori1,ind_categori2,ind_categori3,ind_categori4,id_ctg4 from mastercoa_v2 order by no_coa asc) coa";
+    $sql = "(select no_coa,nama_coa,'' beg_balance,ind_categori1,ind_categori2,ind_categori3,ind_categori4,id_ctg4,id_ctg3 from mastercoa_v2 order by no_coa asc) coa";
     foreach ($months as $m => $mm) {
         $alias = $aliasOverride[$m] ?? $m;
         $awalCol = $m === 'jan' ? 'saldo saldo_awal,' : '';
@@ -150,10 +150,11 @@ function fs1mMonthlyJoinChain($tahun_akhir) {
 // kategori di laporan SPL, bukan cuma yang "kontra-pendapatan").
 // Return: array baris [id, sub_kategori, sub_kategori_eng, saldo_awal,
 // saldo_jan..saldo_dec].
+require_once __DIR__ . '/../fs_spl_biaya_produksi.php'; // baris SPL Biaya produksi
 function fs1mGetCategoryTotals($conn2, $kategori, $tahun_akhir) {
     $kategoriEsc = mysqli_real_escape_string($conn2, $kategori);
     $joinChain = fs1mMonthlyJoinChain($tahun_akhir);
-    $sql = "select id,sub_kategori,(if(saldo_awal = 0, 0, - saldo_awal)) saldo_awal,(if(saldo_jan = 0, 0, - saldo_jan)) saldo_jan,(if(saldo_feb = 0, 0, - saldo_feb)) saldo_feb,(if(saldo_mar = 0, 0, - saldo_mar)) saldo_mar,(if(saldo_apr = 0, 0, - saldo_apr)) saldo_apr,(if(saldo_may = 0, 0, - saldo_may)) saldo_may,(if(saldo_jun = 0, 0, - saldo_jun)) saldo_jun,(if(saldo_jul = 0, 0, - saldo_jul)) saldo_jul,(if(saldo_aug = 0, 0, - saldo_aug)) saldo_aug,(if(saldo_sep = 0, 0, - saldo_sep)) saldo_sep,(if(saldo_oct = 0, 0, - saldo_oct)) saldo_oct,(if(saldo_nov = 0, 0, - saldo_nov)) saldo_nov,(if(saldo_dec = 0, 0, - saldo_dec)) saldo_dec,sub_kategori_eng from (select id,ref,sub_kategori,sub_kategori_eng from fs_kategori_laporan where status = 'Y' and kategori in ('$kategoriEsc')) a left JOIN (select ind_categori4,id_ctg4,sum(saldo_awal) saldo_awal,sum(saldo_jan) saldo_jan,sum(saldo_feb) saldo_feb,sum(saldo_mar) saldo_mar,sum(saldo_apr) saldo_apr,sum(saldo_may) saldo_may,sum(saldo_jun) saldo_jun,sum(saldo_jul) saldo_jul,sum(saldo_aug) saldo_aug,sum(saldo_sep) saldo_sep,sum(saldo_oct) saldo_oct,sum(saldo_nov) saldo_nov,sum(saldo_dec) saldo_dec from (select no_coa,nama_coa,ind_categori1,ind_categori2,ind_categori3,ind_categori4,id_ctg4,saldo_awal,saldo_jan,saldo_feb,saldo_mar,saldo_apr,saldo_may,saldo_jun,saldo_jul,saldo_aug,saldo_sep,saldo_oct,saldo_nov,saldo_dec from $joinChain order by no_coa asc) a group by a.id_ctg4) b on b.ind_categori4 = a.sub_kategori order by a.id asc";
+    $sql = "select id,sub_kategori,(if(saldo_awal = 0, 0, - saldo_awal)) saldo_awal,(if(saldo_jan = 0, 0, - saldo_jan)) saldo_jan,(if(saldo_feb = 0, 0, - saldo_feb)) saldo_feb,(if(saldo_mar = 0, 0, - saldo_mar)) saldo_mar,(if(saldo_apr = 0, 0, - saldo_apr)) saldo_apr,(if(saldo_may = 0, 0, - saldo_may)) saldo_may,(if(saldo_jun = 0, 0, - saldo_jun)) saldo_jun,(if(saldo_jul = 0, 0, - saldo_jul)) saldo_jul,(if(saldo_aug = 0, 0, - saldo_aug)) saldo_aug,(if(saldo_sep = 0, 0, - saldo_sep)) saldo_sep,(if(saldo_oct = 0, 0, - saldo_oct)) saldo_oct,(if(saldo_nov = 0, 0, - saldo_nov)) saldo_nov,(if(saldo_dec = 0, 0, - saldo_dec)) saldo_dec,sub_kategori_eng from (select id,ref,sub_kategori,sub_kategori_eng from fs_kategori_laporan where status = 'Y' and kategori in ('$kategoriEsc')) a left JOIN (select ind_categori4,id_ctg4,sum(saldo_awal) saldo_awal,sum(saldo_jan) saldo_jan,sum(saldo_feb) saldo_feb,sum(saldo_mar) saldo_mar,sum(saldo_apr) saldo_apr,sum(saldo_may) saldo_may,sum(saldo_jun) saldo_jun,sum(saldo_jul) saldo_jul,sum(saldo_aug) saldo_aug,sum(saldo_sep) saldo_sep,sum(saldo_oct) saldo_oct,sum(saldo_nov) saldo_nov,sum(saldo_dec) saldo_dec from (select no_coa,nama_coa,ind_categori1,ind_categori2,ind_categori3," . fsSplKolomKat4() . ",saldo_awal,saldo_jan,saldo_feb,saldo_mar,saldo_apr,saldo_may,saldo_jun,saldo_jul,saldo_aug,saldo_sep,saldo_oct,saldo_nov,saldo_dec from $joinChain order by no_coa asc) a group by a.id_ctg4) b on b.ind_categori4 = a.sub_kategori order by a.id asc";
 
     $result = mysqli_query($conn2, $sql);
     $rows = [];
