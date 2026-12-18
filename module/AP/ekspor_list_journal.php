@@ -80,6 +80,9 @@
         // menampilkan data pegawai
   
 
+        // Modul Asal ditebak dari awalan nomor jurnal. Lima cabang terakhir
+        // ditambahkan 18 Des 2026 karena sebelumnya kosong di Excel.
+        // Letaknya di EKOR case: hanya mengisi yang tadinya NULL.
         $sql = mysqli_query($conn2,"select * from (select id id_jurnal,no_journal, tgl_journal, type_journal, no_coa, nama_coa, CONCAT(no_coa,' ',nama_coa) coa, no_costcenter, nama_costcenter, reff_doc, reff_date, buyer, no_ws, curr, rate, Round(debit,2) debit, Round(credit,2) credit, ROUND(debit * rate,2) debit_idr, ROUND(credit * rate,2) credit_idr, status, keterangan, create_by, create_date, approve_by, approve_date, cancel_by, cancel_date,case when no_journal like '%/ALK/%' then 'AR'
                         when no_journal like '%L/NAG%' then 'AR'
                                                 when no_journal like '%E/NAG%' then 'AR'
@@ -100,6 +103,11 @@
                                                 when no_journal like '%KKK/%' then 'Petty Cash'
                                                 when no_journal like '%KKM/%' then 'Petty Cash'
                                                 when no_journal like '%GM/%' then 'GM'
+                                                when no_journal like 'PV-AP/%' then 'AP'
+                                                when no_journal like 'FX-AP/%' then 'AP'
+                                                when no_journal like 'FX-AR/%' then 'AR'
+                                                when no_journal like 'FX/%' then 'Bank'
+                                                when no_journal like 'REC/%' then 'Bank'
                         end asal, profit_center from tbl_list_journal where tgl_journal between '$start_date' and '$end_date' and no_journal not like '%KKK%' 
 union
 select DISTINCT id id_jurnal,no_journal, tgl_journal, type_journal, no_coa, nama_coa, CONCAT(no_coa,' ',nama_coa) coa, no_costcenter, nama_costcenter, reff_doc, reff_date, buyer, no_ws, curr, rate, Round(debit,2) debit, Round(credit,2) credit, ROUND(debit * rate,2) debit_idr, ROUND(credit * rate,2) credit_idr, status, keterangan, create_by, create_date, approve_by, approve_date, cancel_by, cancel_date,case when no_journal like '%/ALK/%' then 'AR'
@@ -122,6 +130,11 @@ select DISTINCT id id_jurnal,no_journal, tgl_journal, type_journal, no_coa, nama
                                                 when no_journal like '%KKK/%' then 'Petty Cash'
                                                 when no_journal like '%KKM/%' then 'Petty Cash'
                                                 when no_journal like '%GM/%' then 'GM'
+                                                when no_journal like 'PV-AP/%' then 'AP'
+                                                when no_journal like 'FX-AP/%' then 'AP'
+                                                when no_journal like 'FX-AR/%' then 'AR'
+                                                when no_journal like 'FX/%' then 'Bank'
+                                                when no_journal like 'REC/%' then 'Bank'
                         end asal, profit_center from tbl_list_journal where tgl_journal between '$start_date' and '$end_date' and no_journal like '%KKK%') a left JOIN
 (select no_coa coa, id_direct_debit, id_direct_credit, id_indirect from mastercoa_v2) b on b.coa = a.no_coa
 left JOIN
