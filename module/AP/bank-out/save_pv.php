@@ -166,6 +166,16 @@ try {
         $pc     = mysqli_real_escape_string($conn2, $pv['pc']);
         $type_pv = !empty($pv['type_pv']) ? $pv['type_pv'] : 'Biaya';
 
+        /* PV ber-Amount nol tidak boleh ikut. Untuk type_pv 'Biaya' jurnalnya
+           dibangun dari SELURUH isi PV di tbl_pv tanpa melihat Amount, jadi PV
+           bernilai nol tetap terposting penuh TANPA lawan baris bank -
+           BK/BCA1979/NAG/1226/00325 tidak balance 14.525.955,16 (21 Des 2026).
+           Dibulatkan dulu: residu pembulatan 0,001 dari PV yang sudah lunas
+           terbaca sebagai angka positif. */
+        if (round($amountPv, 2) <= 0) {
+            throw new Exception('PV "'.$no_pv.'": Amount tidak boleh kosong.');
+        }
+
         if ($type_pv === 'Biaya') {
 
         $sql_pv = q($conn2,"WITH

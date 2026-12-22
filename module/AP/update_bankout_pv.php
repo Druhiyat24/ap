@@ -293,7 +293,11 @@ try {
 		$pc     = mysqli_real_escape_string($conn2, $pv['pc'] ?? '');
 		$type_pv = !empty($pv['type_pv']) ? $pv['type_pv'] : 'Biaya';
 
-		if ($amountPv <= 0) {
+		/* Dibulatkan dulu: PV yang sudah lunas bisa menyisakan residu pembulatan
+		   0,001 (tbl_pv tanpa pembulatan vs b_bankout_det.total double(16,2)),
+		   dan angka sekecil itu lolos dari "<= 0" - lihat
+		   BK/BCA1979/NAG/1226/00325 (21 Des 2026). */
+		if (round($amountPv, 2) <= 0) {
 			throw new Exception('PV "'.$no_pv.'": Amount tidak boleh kosong.');
 		}
 
