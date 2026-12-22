@@ -443,7 +443,7 @@
                 { data: 'amount_add_pv' },
                 { data: 'status', render: function (data) { return irStatusBadge(data); } },
                 { data: 'tgl_invoice', createdCell: irMakeClickableCell('no_invoice') },
-                { data: 'tgl_penerimaan', createdCell: irMakeClickableCell('doc_number') },
+                { data: 'ir_date', createdCell: irMakeClickableCell('doc_number') },
                 { data: 'bpbdate', createdCell: irMakeClickableCell('bpbdate') },
                 { data: 'dateinput', createdCell: irMakeClickableCell('dateinput') },
                 { data: 'confirm_date', createdCell: irMakeClickableCell('confirm_date') },
