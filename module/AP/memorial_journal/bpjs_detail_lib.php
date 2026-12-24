@@ -8,6 +8,13 @@
      - ajx_get_detail_bpjs.php -> isi tab "BPJS Detail" di layar.
      - ekspor_bpjs_detail.php  -> tombol Export Excel di tab itu.
 
+   DUA SISI. Iuran BPJS dibayar berdua: sebagian DITANGGUNG PERUSAHAAN (kolom
+   HRIS berakhiran _perusahaan_rupiah, asalnya _bruto_), sebagian DIPOTONG DARI
+   KARYAWAN (_karyawan_rupiah, asalnya _neto_). Yang masuk jurnal BPJS hanya
+   sisi perusahaan; sisi karyawan sudah ikut terpotong di jurnal upah sebagai
+   potongan, jadi tab karyawan murni lampiran pendukung - tidak pernah
+   menambah satu baris jurnal pun.
+
    KENAPA SATU BERKAS. Query ini panjang (hampir 5.000 huruf) dan menyaring
    tiga hal sekaligus: periode BPJS, periode kehadiran payroll, dan karyawan
    yang sudah resign. Kalau disalin dua kali, cukup satu perbaikan terlewat
@@ -28,6 +35,21 @@ function bpjs_detail_tgl($raw)
 {
     $raw = trim((string) $raw);
     return preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw) ? $raw : '';
+}
+
+/* Sisi mana yang diminta: 'perusahaan' (ditanggung perusahaan, inilah yang
+   masuk jurnal) atau 'karyawan' (dipotong dari gaji). Apa pun kiriman dari
+   layar, hasilnya cuma dua kemungkinan itu - nilainya dipakai menyusun nama
+   kolom di dalam SQL, jadi tidak boleh ada bentuk lain yang lolos. */
+function bpjs_detail_sisi($raw)
+{
+    return strtolower(trim((string) $raw)) === 'karyawan' ? 'karyawan' : 'perusahaan';
+}
+
+/* Nama sisi untuk judul sheet & nama berkas Excel (UI berbahasa Inggris). */
+function bpjs_detail_label($sisi)
+{
+    return bpjs_detail_sisi($sisi) === 'karyawan' ? 'EMPLOYEE' : 'COMPANY';
 }
 
 /* Kolom hasil untuk layar & Excel. Kunci = nama kolom di hasil query,
@@ -56,20 +78,38 @@ function bpjs_detail_kolom_uang()
     return array('total_jkk', 'total_jkm', 'total_jht', 'total_jpn', 'total_ks');
 }
 
-/* Daftar kolom yang diminta ke SQL untuk layar & Excel.
+/* Daftar kolom yang diminta ke SQL untuk SATU sisi - dipakai tombol Export
+   Excel. Alias angkanya selalu total_jkk..total_ks, jadi bentuk hasilnya sama
+   untuk kedua sisi dan kode di hilirnya tidak perlu tahu sisi mana ini.
 
    tanggal_resign IKUT DIPILIH walau tidak ditampilkan: saringan paling luar
    ("masih bekerja, atau resign setelah tanggal 26 bulan sebelumnya") memakai
    kolom itu, jadi ia harus ada di hasil bagian dalam. */
-function bpjs_detail_pilih()
+function bpjs_detail_pilih($sisi = 'perusahaan')
 {
+    $s = bpjs_detail_sisi($sisi);
+
     return "tanggal_resign, enroll_id, nik, employee_name, department_id, department_name,
        sub_dept_id, sub_dept_name,
-       bpjs_tk_jkk_perusahaan_rupiah total_jkk,
-       bpjs_tk_jkm_perusahaan_rupiah total_jkm,
-       bpjs_tk_jht_perusahaan_rupiah total_jht,
-       bpjs_tk_jpn_perusahaan_rupiah total_jpn,
-       bpjs_ks_jkn_perusahaan_rupiah total_ks";
+       bpjs_tk_jkk_{$s}_rupiah total_jkk,
+       bpjs_tk_jkm_{$s}_rupiah total_jkm,
+       bpjs_tk_jht_{$s}_rupiah total_jht,
+       bpjs_tk_jpn_{$s}_rupiah total_jpn,
+       bpjs_ks_jkn_{$s}_rupiah total_ks";
+}
+
+/* Kedua sisi sekaligus - dipakai LAYAR. Sengaja satu query untuk dua tab:
+   querynya berat (menyaring periode BPJS, periode kehadiran, dan resign), dan
+   dua tarikan terpisah berarti HRIS dibaca dua kali untuk baris karyawan yang
+   persis sama. Sisi karyawan diberi awalan kry_ lalu dipisah di PHP. */
+function bpjs_detail_pilih_dua()
+{
+    return bpjs_detail_pilih('perusahaan') . ",
+       bpjs_tk_jkk_karyawan_rupiah kry_jkk,
+       bpjs_tk_jkm_karyawan_rupiah kry_jkm,
+       bpjs_tk_jht_karyawan_rupiah kry_jht,
+       bpjs_tk_jpn_karyawan_rupiah kry_jpn,
+       bpjs_ks_jkn_karyawan_rupiah kry_ks";
 }
 
 /* Query intinya. $kolom = daftar kolom pada SELECT paling dalam:

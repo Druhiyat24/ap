@@ -1763,13 +1763,16 @@ function mjhPilihTab(nama) {
     if (nama === 'bpjs' && typeof bpjstable !== 'undefined' && bpjstable) {
         bpjstable.columns.adjust();
     }
+    if (nama === 'bpjs_kry' && typeof bpjskrytable !== 'undefined' && bpjskrytable) {
+        bpjskrytable.columns.adjust();
+    }
     if (nama === 'main' && typeof datatable !== 'undefined' && datatable) {
         datatable.columns.adjust();
     }
 
     // Kotak Search dipakai bersama, jadi petunjuknya ikut tab yang terbuka -
     // di tab BPJS yang dicari orang adalah nama/NIK karyawan, bukan COA.
-    $('#mjh_search').attr('placeholder', nama === 'bpjs'
+    $('#mjh_search').attr('placeholder', (nama === 'bpjs' || nama === 'bpjs_kry')
         ? 'Search name / NIK / department...'
         : 'Search COA / cost center / desc...');
 
@@ -2091,21 +2094,28 @@ $(function () {
     syncTabelPembalik();
 });
 
-// ============ Tabel ketiga: BPJS Detail ============
-// Data per karyawan di balik baris jurnal BPJS - satu baris satu karyawan,
-// iuran yang DITANGGUNG PERUSAHAAN. BUKAN bagian jurnal: tidak pernah ikut
-// tersimpan, hanya dilihat & diekspor sebagai lampiran pendukung.
+// ============ Tabel ketiga & keempat: BPJS Detail ============
+// Data per karyawan di balik baris jurnal BPJS - satu baris satu karyawan.
+// DUA tabel karena iuran BPJS dibayar berdua:
+//   - bpjstable    : yang DITANGGUNG PERUSAHAAN, inilah yang dijurnal.
+//   - bpjskrytable : yang DIPOTONG DARI GAJI KARYAWAN. Tidak ada kaitannya
+//                    dengan jurnal BPJS - potongannya sudah ikut di jurnal
+//                    upah; tabel ini murni lampiran pendukung.
+// Keduanya BUKAN bagian jurnal: tidak pernah ikut tersimpan, hanya dilihat &
+// diekspor.
 //
 // Isinya ditarik sendiri lewat $.post, BUKAN lewat ajax bawaan DataTables.
 // Alasannya: dengan ajax bawaan, tabel ini ikut menembak HRIS setiap kali
 // halaman dibuka - padahal querynya panjang dan hanya berguna untuk satu
-// tipe jurnal. Dengan cara ini HRIS hanya dibaca kalau tipenya memang BPJS.
+// tipe jurnal. Dengan cara ini HRIS hanya dibaca kalau tipenya memang BPJS -
+// dan cukup SEKALI untuk kedua tabel (lihat ajx_get_detail_bpjs.php).
 let bpjstable;
+let bpjskrytable;
 
-$(function () {
-    if (!$('#table-bpjs-detail').length) { return; }
-
-    bpjstable = $('#table-bpjs-detail').DataTable({
+// Bentuk kedua tabel sama persis; kolomnya ditulis sekali di sini supaya tidak
+// bisa bergeser sendiri di salah satu tab.
+function bpjsBuatTabel(sel) {
+    return $(sel).DataTable({
         ordering: false,
         paging: true,
         pageLength: 10,
@@ -2140,6 +2150,19 @@ $(function () {
             }
         }]
     });
+}
+
+// Tab BPJS yang sedang terbuka, atau '' kalau yang terbuka tab lain.
+function bpjsTabAktif() {
+    var p = $('.mjh-pane.is-on').data('mjh-pane');
+    return (p === 'bpjs' || p === 'bpjs_kry') ? p : '';
+}
+
+$(function () {
+    if (!$('#table-bpjs-detail').length) { return; }
+
+    bpjstable    = bpjsBuatTabel('#table-bpjs-detail');
+    bpjskrytable = bpjsBuatTabel('#table-bpjs-detail-kry');
 
     $('#mjh_bpjs_export').on('click', function () {
         var periode = hrisPeriodeSql();
@@ -2147,7 +2170,11 @@ $(function () {
             Swal.fire('Information', 'Please choose a Period Filter first.', 'info');
             return;
         }
-        window.location = 'memorial_journal/ekspor_bpjs_detail.php?hris_date=' + encodeURIComponent(periode);
+        // Tombolnya satu, dipakai bersama - yang diekspor selalu sisi milik tab
+        // yang sedang terbuka.
+        var sisi = bpjsTabAktif() === 'bpjs_kry' ? 'karyawan' : 'perusahaan';
+        window.location = 'memorial_journal/ekspor_bpjs_detail.php?hris_date=' + encodeURIComponent(periode)
+                        + '&sisi=' + sisi;
     });
 
     syncTabelBpjs();
@@ -2158,28 +2185,30 @@ function hrisTipeBpjs() {
     return $('#mj_type2').val() === 'CMJ003';
 }
 
-// Tab BPJS Detail ikut muncul/hilang mengikuti Type.
+// Kedua tab BPJS Detail ikut muncul/hilang mengikuti Type.
 function syncTabelBpjs() {
     var bpjs = hrisTipeBpjs();
 
-    $('#mjh_tab_bpjs').prop('hidden', !bpjs);
+    $('#mjh_tab_bpjs, #mjh_tab_bpjs_kry').prop('hidden', !bpjs);
 
     if (!bpjs) {
         // Tabnya menghilang — kalau ia yang sedang aktif, user akan menatap
         // panel kosong tanpa tahu kenapa. Kembalikan ke tab pertama.
-        if ($('#mjh_tab_bpjs').hasClass('is-active')) { mjhPilihTab('main'); }
-        if (bpjstable) { bpjstable.clear().draw(); }
+        if (bpjsTabAktif()) { mjhPilihTab('main'); }
+        if (bpjstable)    { bpjstable.clear().draw(); }
+        if (bpjskrytable) { bpjskrytable.clear().draw(); }
     }
 
     mjhSyncTombolXls();
 }
 
-// Tombol Export hanya masuk akal kalau tab BPJS Detail sedang terbuka DAN
-// tabelnya memang ada isinya.
+// Tombol Export hanya masuk akal kalau salah satu tab BPJS Detail sedang
+// terbuka DAN tabelnya memang ada isinya.
 function mjhSyncTombolXls() {
-    var diTab  = $('.mjh-pane.is-on').data('mjh-pane') === 'bpjs';
-    var adaIsi = bpjstable ? bpjstable.rows().count() > 0 : false;
-    $('#mjh_bpjs_export').prop('hidden', !(diTab && adaIsi));
+    var tab    = typeof bpjsTabAktif === 'function' ? bpjsTabAktif() : '';
+    var api    = tab === 'bpjs_kry' ? bpjskrytable : (tab === 'bpjs' ? bpjstable : null);
+    var adaIsi = api ? api.rows().count() > 0 : false;
+    $('#mjh_bpjs_export').prop('hidden', !adaIsi);
 }
 
 // Menarik data rinci BPJS. Dipanggil tombol Search, bersama tabel jurnalnya.
@@ -2188,19 +2217,22 @@ function muatBpjsDetail() {
 
     if (!hrisTipeBpjs()) {
         bpjstable.clear().draw();
+        bpjskrytable.clear().draw();
         mjhSyncTombolXls();
         return;
     }
 
+    // Satu tarikan mengisi KEDUA tabel - sisi perusahaan di res.data, sisi
+    // karyawan di res.data_kry.
     $.post('memorial_journal/ajx_get_detail_bpjs.php',
            { hris_date: hrisPeriodeSql() },
            function (res) {
         bpjstable.clear().rows.add((res && res.data) ? res.data : []).draw();
+        bpjskrytable.clear().rows.add((res && res.data_kry) ? res.data_kry : []).draw();
 
         // Lebar kolom hanya bisa diukur kalau elemennya benar-benar tampil.
-        if ($('.mjh-pane[data-mjh-pane="bpjs"]').hasClass('is-on')) {
-            bpjstable.columns.adjust();
-        }
+        if (bpjsTabAktif() === 'bpjs')     { bpjstable.columns.adjust(); }
+        if (bpjsTabAktif() === 'bpjs_kry') { bpjskrytable.columns.adjust(); }
         mjhSyncTombolXls();
 
         if (res && res.error) {

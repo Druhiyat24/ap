@@ -3,9 +3,15 @@
    ekspor_bpjs_detail.php - tombol "Export Excel" pada tab BPJS Detail di
    Create Memorial Journal.
 
-   Isinya PERSIS yang tampil di tab itu: satu baris per karyawan, iuran BPJS
-   yang ditanggung perusahaan. Dipakai bagian Accounting sebagai lampiran
-   pendukung jurnal BPJS.
+   Isinya PERSIS yang tampil di tab yang sedang terbuka: satu baris per
+   karyawan. Parameter sisi menentukan sisi mana yang diekspor -
+   sisi=perusahaan (bawaan) untuk iuran yang ditanggung perusahaan, dan
+   sisi=karyawan untuk yang dipotong dari gaji. Dipakai bagian Accounting
+   sebagai lampiran pendukung jurnal BPJS.
+
+   Nama kolom angkanya sama untuk kedua sisi (total_jkk..total_ks) - yang
+   membedakan judul sheet dan nama berkasnya, supaya keduanya bisa ditumpuk
+   di satu buku kerja tanpa mengubah rumus.
 
    Querynya dipakai bersama layar & pembuat jurnalnya - lihat bpjs_detail_lib.php.
 
@@ -41,7 +47,10 @@ if ($tgl === '') {
     exit;
 }
 
-$q = mysqli_query($conn3, bpjs_detail_sql($tgl, bpjs_detail_pilih()));
+$sisi  = bpjs_detail_sisi(isset($_GET['sisi']) ? $_GET['sisi'] : '');
+$label = bpjs_detail_label($sisi);
+
+$q = mysqli_query($conn3, bpjs_detail_sql($tgl, bpjs_detail_pilih($sisi)));
 
 if ($q === false) {
     http_response_code(500);
@@ -59,7 +68,7 @@ $uang  = bpjs_detail_kolom_uang();
 
 $ss = new Spreadsheet();
 $sh = $ss->getActiveSheet();
-$sh->setTitle('BPJS DETAIL');
+$sh->setTitle('BPJS ' . $label);
 
 /* ---- judul kolom ---- */
 $c = 'A';
@@ -106,7 +115,7 @@ foreach ($kolom as $nama => $judul) {
 }
 $sh->freezePane('A2');
 
-$fname = 'bpjs_detail_' . date('Y-m', strtotime($tgl)) . '.xls';
+$fname = 'bpjs_detail_' . strtolower($label) . '_' . date('Y-m', strtotime($tgl)) . '.xls';
 header('Content-Type: application/vnd.ms-excel');
 header('Content-Disposition: attachment; filename="' . $fname . '"');
 header('Cache-Control: max-age=0');
