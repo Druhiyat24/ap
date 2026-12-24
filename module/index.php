@@ -213,6 +213,12 @@ if ($user == '') {
 <!-- hiasan navbar edisi Desember (lihat tampilan.php) -->
 <link href="css/app-navbar-natal.css?v=<?php echo @filemtime(__DIR__ . '/css/app-navbar-natal.css'); ?>" rel="stylesheet">
 <?php } ?>
+<?php if (login_event() === 'tahunbaru') { ?>
+<!-- hiasan navbar edisi Januari (lihat tampilan.php) -->
+<link href="css/app-navbar-tahunbaru.css?v=<?php echo @filemtime(__DIR__ . '/css/app-navbar-tahunbaru.css'); ?>" rel="stylesheet">
+<style>:root { --thb-tahun: "<?php echo tahun_baru_angka(); ?>"; }</style>
+<script src="js/app-navbar-tahunbaru.js?v=<?php echo @filemtime(__DIR__ . '/js/app-navbar-tahunbaru.js'); ?>" defer></script>
+<?php } ?>
 <?php } ?>
 </head>
 
@@ -232,6 +238,10 @@ if ($user == '') {
       <span class="mn-brand-ikon"><img src="../images/nds/icon-64.png?v=2" alt=""></span>
       <span class="mn-brand-teks"><b>NDS</b><small>Nirwana Digital Solution</small></span>
     </a>
+<?php if (login_event() === 'tahunbaru') { ?>
+    <!-- lencana edisi Januari (css/app-navbar-tahunbaru.css) -->
+    <span class="thb-lencana" aria-hidden="true"><small>HAPPY<br>NEW YEAR</small><b><?php echo tahun_baru_angka(); ?></b></span>
+<?php } ?>
 <?php } else { ?>
     <div class="text-center mr-2">
   <a href="#">

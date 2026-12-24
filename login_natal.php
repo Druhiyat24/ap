@@ -1,8 +1,8 @@
 <?php
 /* ===========================================================================
    LOGIN NDS - EDISI DESEMBER / NATAL.
-   Menyala sendiri sepanjang Desember lewat login_event() di tampilan.php,
-   mati sendiri 1 Januari. Di luar itu yang dipakai login_original.php.
+   Menyala sendiri 1-30 Desember lewat login_event() di tampilan.php,
+   mati sendiri 31 Desember (diganti edisi Tahun Baru). Di luar itu yang dipakai login_original.php.
 
    ISINYA SALINAN login_original.php + satu lapis latar Natal. Sengaja begitu
    supaya UKURAN KARTU, tata letak, animasi dan perilaku di layar kecil sama

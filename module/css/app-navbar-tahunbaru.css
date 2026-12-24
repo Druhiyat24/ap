@@ -1,0 +1,127 @@
+/* =====================================================================
+   Navbar NDS - EDISI JANUARI / TAHUN BARU (rancangan pemakai:
+   D:\File Project\login\navbar AP.jpeg, 21 Des 2026).
+   Lapisan TAMBAHAN di atas app-navbar.css; dimuat module/header.php dan
+   module/index.php hanya kalau login_event() = 'tahunbaru' (sepanjang
+   Januari, lihat tampilan.php). Isi menu & ukuran menu tidak diubah.
+
+   Hiasannya SVG di images/tahunbaru/nav-*.svg, dibuat scratchpad
+   thb/nav_svg.py - tajam di semua layar & bisa diulang selebar navbar.
+   Angka tahun di lencana ditulis PHP (tahun_baru_angka()), bukan gambar,
+   jadi tahun depan tidak perlu diganti.
+   ===================================================================== */
+
+/* ---------- batang navbar: navy + kembang api samar ---------- */
+nav.navbar.bg-primary {
+    background: url("../../images/tahunbaru/nav-kembangapi.svg") repeat-x 0 6px / 620px 64px, #0b1a33 !important;
+    box-shadow: inset 0 -3px 0 #dbaf34, 0 6px 18px -6px rgba(5, 15, 40, .6);
+    padding-top: 18px;             /* ruang untuk untaian lampu */
+}
+
+/* hiasan cuma latar - tulisan menu tetap yang paling menonjol */
+.navbar-nav .nav-link { color: #fff !important; text-shadow: 0 1px 2px rgba(0, 0, 0, .45); }
+
+/* ---------- untaian lampu emas di tepi atas ---------- */
+nav.navbar.bg-primary::before {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; top: 0;
+    height: 22px;
+    z-index: 1;
+    pointer-events: none;
+    background: url("../../images/tahunbaru/nav-untaian-emas.svg") repeat-x 0 0 / auto 22px;
+}
+
+/* ---------- lencana "HAPPY NEW YEAR 2027" di sebelah logo ---------- */
+.thb-lencana {
+    position: relative;
+    display: inline-flex; flex-direction: column; align-items: center;
+    margin: -4px 18px 0 0;
+    line-height: 1;
+    user-select: none;
+}
+/* kembang api kecil di belakang lencana */
+.thb-lencana::before {
+    content: "";
+    position: absolute;
+    left: 50%; top: 50%;
+    width: 74px; height: 74px;
+    transform: translate(-50%, -50%);
+    background: url("../../images/tahunbaru/kembangapi-besar.svg") center / contain no-repeat;
+    opacity: .28;
+    pointer-events: none;
+}
+.thb-lencana small {
+    position: relative;
+    font-size: 8.5px; font-weight: 800; letter-spacing: .08em;
+    text-align: center; line-height: 1.05;
+    color: #f6d77a;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .5);
+}
+/* angka tahun di atas pita emas berujung takik */
+.thb-lencana b {
+    position: relative;
+    margin-top: 2px;
+    padding: 1px 13px 2px;
+    font-size: 15px; font-weight: 900; letter-spacing: .04em;
+    color: #0b1a33;
+    background: linear-gradient(180deg, #fbe39a 0%, #e9b93a 55%, #c8901a 100%);
+    clip-path: polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%, 8% 50%);
+}
+
+/* lencana kecil tahun di sebelah kiri Log-out, dipisah garis tipis.
+   Angkanya dari variabel --thb-tahun yang ditulis header.php. */
+@media (min-width: 1200px) {
+    .navbar-nav.ml-auto { align-items: center; }
+    .navbar-nav.ml-auto::before {
+        content: var(--thb-tahun, "");
+        margin-right: 10px;
+        padding: 1px 9px 1px 7px;
+        font-size: 11px; font-weight: 900; letter-spacing: .03em;
+        color: #0b1a33;
+        background: linear-gradient(180deg, #fbe39a 0%, #e9b93a 55%, #c8901a 100%);
+        clip-path: polygon(0 0, 100% 0, 90% 50%, 100% 100%, 0 100%, 10% 50%);
+        box-shadow: 12px 0 0 -11px rgba(255, 255, 255, .25);
+    }
+}
+
+/* ---------- bintang kilau di ikon user ---------- */
+.navbar-nav.ml-auto .navbar-text .fa-user { position: relative; }
+.navbar-nav.ml-auto .navbar-text .fa-user::after {
+    content: "";
+    position: absolute;
+    left: .55em; top: -.55em;
+    width: .8em; height: .8em;
+    background: url("../../images/tahunbaru/nav-bintang.svg") center / contain no-repeat;
+    filter: drop-shadow(0 0 3px rgba(255, 212, 94, .9));
+    pointer-events: none;
+}
+
+/* layar sempit: menu harus muat satu baris, jadi hiasan yang makan tempat
+   dikurangi bertahap (batasnya dari uji 1280-1920px dgn menu lengkap) */
+@media (max-width: 1599.98px) {
+    .thb-lencana small { display: none; }
+    .thb-lencana { margin-right: 10px; margin-top: 0; }
+    .thb-lencana::before { display: none; }
+}
+@media (max-width: 1439.98px) {
+    .navbar-nav.ml-auto::before { display: none; }
+}
+@media (max-width: 1359.98px) {
+    .thb-lencana { display: none; }
+}
+
+/* panel menu panjang: navbar lebih tinggi, batas tingginya ikut */
+.navbar-nav .dropdown-menu.ubf-gulir { max-height: calc(100vh - 107px); }
+
+/* ---------- kembang api BERGERAK (js/app-navbar-tahunbaru.js) ----------
+   Kanvas ditempel skrip sebagai anak pertama navbar. z-index -1: di atas
+   warna navbar tapi di belakang menu (navbar sudah z-index 1030 sendiri,
+   jadi dropdown tidak terganggu). Untaian lampu (::before) tetap di depan. */
+.thb-api-mini {
+    position: absolute;
+    left: 0; top: 0;
+    width: 100%; height: 100%;
+    z-index: -1;
+    pointer-events: none;
+}

@@ -8,10 +8,12 @@
                           warna tombol lama diseragamkan, ikon di judul halaman lama
                           (hanya kalau TAMPILAN_BARU true)
                   false = matikan ketiganya saja
-   LOGIN_EVENT    'auto'     = ikut tanggal - sepanjang DESEMBER memakai edisi
-                               Natal (login + hiasan navbar), bulan lain biasa
-                  'natal'    = paksa edisi Natal (buat melihatnya di luar Desember)
-                  'original' = paksa login biasa, tanggal diabaikan
+   LOGIN_EVENT    'auto'      = ikut tanggal - 1-30 DESEMBER edisi Natal, 31 DESEMBER
+                                s/d 31 JANUARI edisi Tahun Baru (login + hiasan navbar),
+                                tanggal lain biasa
+                  'natal'     = paksa edisi Natal (buat melihatnya di luar Desember)
+                  'tahunbaru' = paksa edisi Tahun Baru (di luar Januari)
+                  'original'  = paksa login biasa, tanggal diabaikan
    Menu, hak akses & fitur TIDAK ikut berubah. */
 if (!defined('TAMPILAN_BARU')) {
     define('TAMPILAN_BARU', true);
@@ -26,16 +28,21 @@ if (!defined('TEMA_INTERAKSI')) {
 /* Edisi Desember/Natal halaman login - diminta pemakai 25 Nov 2026
    ("ini hanya desember saja, jadi yang sekarang ada simpan sebagai
    login_original, ini buat untuk event desember atau natal saja").
-   Biarkan 'auto': tiap 1 Desember menyala sendiri, tiap 1 Januari mati
-   sendiri, tidak perlu diingat-ingat. */
+   Biarkan 'auto': tiap 1 Desember menyala sendiri, tiap 31 Desember mati
+   sendiri, tidak perlu diingat-ingat.
+   Edisi Januari/Tahun Baru menyusul 21 Des 2026 (rancangan pemakai di
+   D:\File Project\login): 31 Desember berganti sendiri dari Natal ke Tahun
+   Baru (diminta pemakai 24 Des 2026: "natal hanya sampai 30 desember"),
+   1 Februari kembali biasa. */
 if (!defined('LOGIN_EVENT')) {
     define('LOGIN_EVENT', 'auto');
 }
 
-/* Wajah yang dipakai sekarang: 'natal' atau 'original'.
+/* Wajah yang dipakai sekarang: 'natal', 'tahunbaru' atau 'original'.
    Dipakai index.php (halaman login) dan module/header.php + module/index.php
-   (hiasan navbar, css/app-navbar-natal.css). Boleh dicoba sementara lewat
-   alamat ?tampilan=natal atau ?tampilan=original di halaman mana pun - itu
+   (hiasan navbar, css/app-navbar-natal.css / app-navbar-tahunbaru.css).
+   Boleh dicoba sementara lewat alamat ?tampilan=natal, ?tampilan=tahunbaru
+   atau ?tampilan=original di halaman mana pun - itu
    HANYA mengganti tampilan, tidak menyentuh menu, hak akses, maupun data.
 
    Bulannya dihitung memakai waktu Jakarta, bukan waktu bawaan server, supaya
@@ -43,13 +50,29 @@ if (!defined('LOGIN_EVENT')) {
 if (!function_exists('login_event')) {
     function login_event() {
         $minta = isset($_GET['tampilan']) ? strtolower(trim($_GET['tampilan'])) : '';
-        if ($minta === 'natal' || $minta === 'original') {
+        $wajah = array('natal', 'tahunbaru', 'original');
+        if (in_array($minta, $wajah, true)) {
             return $minta;
         }
-        if (LOGIN_EVENT === 'natal' || LOGIN_EVENT === 'original') {
+        if (in_array(LOGIN_EVENT, $wajah, true)) {
             return LOGIN_EVENT;
         }
-        $bulan = (int) (new DateTime('now', new DateTimeZone('Asia/Jakarta')))->format('n');
-        return ($bulan === 12) ? 'natal' : 'original';
+        $kini  = new DateTime('now', new DateTimeZone('Asia/Jakarta'));
+        $bulan = (int) $kini->format('n');
+        $tgl   = (int) $kini->format('j');
+        if ($bulan === 12 && $tgl === 31) { return 'tahunbaru'; } // malam tahun baru
+        if ($bulan === 12) { return 'natal'; }
+        if ($bulan === 1)  { return 'tahunbaru'; }
+        return 'original';
+    }
+}
+
+/* Angka tahun di hiasan Tahun Baru ("HAPPY NEW YEAR 2027"). Di bulan
+   Desember (pratinjau ?tampilan=tahunbaru) yang tampil tahun depan. */
+if (!function_exists('tahun_baru_angka')) {
+    function tahun_baru_angka() {
+        $kini = new DateTime('now', new DateTimeZone('Asia/Jakarta'));
+        $tahun = (int) $kini->format('Y');
+        return ((int) $kini->format('n') === 12) ? $tahun + 1 : $tahun;
     }
 }
