@@ -326,9 +326,15 @@ input.mjh-tot-val:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2p
                     </button>
                     <!-- Hanya untuk BPJS: data per karyawan di balik baris jurnalnya.
                          Tab ini BUKAN bagian dari jurnal - tidak ikut tersimpan,
-                         hanya dilihat & diekspor sebagai lampiran pendukung. -->
+                         hanya dilihat & diekspor sebagai lampiran pendukung.
+                         Dua tab karena iuran BPJS dibayar berdua: sebagian oleh
+                         perusahaan (itu yang dijurnal), sebagian dipotong dari
+                         gaji karyawan (sudah masuk jurnal upah). -->
                     <button type="button" class="mjh-tab" id="mjh_tab_bpjs" data-mjh-pane="bpjs" hidden>
-                        BPJS Detail <span class="mjh-pill" id="mjh_bpjs_count">0 rows</span>
+                        BPJS Detail (Company) <span class="mjh-pill" id="mjh_bpjs_count">0 rows</span>
+                    </button>
+                    <button type="button" class="mjh-tab" id="mjh_tab_bpjs_kry" data-mjh-pane="bpjs_kry" hidden>
+                        BPJS Detail (Employee) <span class="mjh-pill" id="mjh_bpjs_kry_count">0 rows</span>
                     </button>
                 </div>
                 <div class="mjh-tools" id="mjh_tools">
@@ -410,6 +416,7 @@ input.mjh-tot-val:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2p
                 <p class="mjh-note">
                     Supporting data behind the BPJS journal lines - one row per employee,
                     company-borne contributions only. Not part of the journal; it is never saved.
+                    Employee-borne amounts are in the next tab.
                 </p>
                 <div class="mjh-tbl-wrap">
                     <table id="table-bpjs-detail" class="table table-hover table-sm mjh-tbl">
@@ -438,6 +445,46 @@ input.mjh-tot-val:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2p
                     </table>
                 </div>
                 <div class="mjh-tbl-foot" id="mjh_bpjs_foot"></div>
+            </div>
+
+            <!-- ============ BPJS Detail - sisi karyawan (hanya tipe BPJS) ============
+                 Satu baris = satu karyawan, iuran yang DIPOTONG DARI GAJI.
+                 BUKAN data di balik jurnal BPJS - jurnal itu hanya memuat sisi
+                 perusahaan. Potongan karyawan sudah ikut terhitung di jurnal
+                 upah, jadi tabel ini murni lampiran pendukung.
+                 Kolomnya sengaja dibuat sama persis dengan tab sebelah supaya
+                 kedua lembar Excel bisa diadu baris per baris. JKK & JKM selalu
+                 nol di sini (karyawan memang tidak menanggung keduanya), tetap
+                 ditampilkan supaya letak kolomnya tidak bergeser. -->
+            <div class="mjh-pane" data-mjh-pane="bpjs_kry">
+                <p class="mjh-note">
+                    Employee-borne BPJS contributions for the same period - one row per employee.
+                    Not part of the BPJS journal; it is never saved. JKK and JKM are always zero
+                    because employees do not contribute to those two.
+                </p>
+                <div class="mjh-tbl-wrap">
+                    <table id="table-bpjs-detail-kry" class="table table-hover table-sm mjh-tbl">
+                        <thead>
+                            <tr>
+                                <th>Enroll ID</th>
+                                <th>NIK</th>
+                                <th>Employee Name</th>
+                                <th>Department ID</th>
+                                <th>Department Name</th>
+                                <th>Sub Dept ID</th>
+                                <th>Sub Dept Name</th>
+                                <th>Total JKK</th>
+                                <th>Total JKM</th>
+                                <th>Total JHT</th>
+                                <th>Total JPN</th>
+                                <th>Total KS</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="mjh-tbl-foot" id="mjh_bpjs_kry_foot"></div>
             </div>
 
             <!-- ============ Ringkasan saldo ============ -->
@@ -522,15 +569,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
     jQuery(function ($) {
 
-        /* DUA tabel diperlakukan sama: masing-masing punya foot sendiri untuk
+        /* SEMUA tabel diperlakukan sama: masing-masing punya foot sendiri untuk
            info & pagination. Kotak Rows & Search DIPAKAI BERSAMA dan selalu
            mengarah ke tabel yang tabnya sedang terbuka — dua set kontrol yang
            nyaris kembar di tempat yang sama justru bikin ragu yang mana milik
            siapa. */
         var TABEL = [
-            { sel: '#table-hris',        pane: 'main', foot: '#mjh_foot',      pill: '#mjh_count' },
-            { sel: '#table-hris-rev',    pane: 'rev',  foot: '#mjh_rev_foot',  pill: '#mjh_rev_count' },
-            { sel: '#table-bpjs-detail', pane: 'bpjs', foot: '#mjh_bpjs_foot', pill: '#mjh_bpjs_count' }
+            { sel: '#table-hris',            pane: 'main',     foot: '#mjh_foot',          pill: '#mjh_count' },
+            { sel: '#table-hris-rev',        pane: 'rev',      foot: '#mjh_rev_foot',      pill: '#mjh_rev_count' },
+            { sel: '#table-bpjs-detail',     pane: 'bpjs',     foot: '#mjh_bpjs_foot',     pill: '#mjh_bpjs_count' },
+            { sel: '#table-bpjs-detail-kry', pane: 'bpjs_kry', foot: '#mjh_bpjs_kry_foot', pill: '#mjh_bpjs_kry_count' }
         ];
 
         function dt(sel) {
