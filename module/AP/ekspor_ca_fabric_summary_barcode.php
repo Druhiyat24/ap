@@ -128,6 +128,8 @@
         $end_date = date("Y-m-d",strtotime($_GET['end_date']));
 
 
+        // pemetaan barcode lama->baru: hanya kalau baris tujuannya masih aktif (b.status = 'Y'),
+        // sama dgn Copy Saldo (4 Nov 2026).
         $sql = mysqli_query($conn2,"WITH 
             saldo_awal as (select a.no_barcode, a.no_barcode barcode_mapping, id_jo, a.id_item, b.goods_code, b.itemdesc, satuan, ws, price, rate, ROUND(sum(qty),4) saldo_awal_qty, ROUND(IF(qty > 0,(price * rate)/count(a.no_barcode),0),4) saldo_awal_price, (qty * (price * rate)) saldo_awal_total from (select * from whs_saldo_awal_nilai_persediaan WHERE tgl_periode = (SELECT MAX(tgl_periode) FROM whs_saldo_awal_nilai_persediaan WHERE tgl_periode <= '$start_date')) a INNER JOIN masteritem b on b.id_item = a.id_item GROUP BY a.no_barcode),
 
@@ -138,7 +140,7 @@
         INNER JOIN masteritem mi on mi.id_item = a.id_item
         INNER JOIN (select id_jo, kpno, styleno from act_costing ac inner join so on ac.id = so.id_cost inner join jo_det jod on so.id = jod.id_so group by id_jo) tmpjo on tmpjo.id_jo = a.id_jo
         LEFT JOIN ( select tanggal, curr curr_rate, rate from masterrate where v_codecurr = 'PAJAK' GROUP BY tanggal, curr ) cr on cr.tanggal = a.np_tgl_in and cr.curr_rate = COALESCE ( IFNULL( a.np_curr_rev, a.np_curr ), '-' )
-        LEFT JOIN (select idbpb_det, no_barcode from whs_mut_lokasi a INNER JOIN whs_lokasi_inmaterial b on b.no_barcode_old = a.idbpb_det where tgl_mut BETWEEN '$start_date' and '$end_date' AND a.status = 'Y' GROUP BY no_barcode ) map on map.idbpb_det = a.no_barcode ),
+        LEFT JOIN (select idbpb_det, no_barcode from whs_mut_lokasi a INNER JOIN whs_lokasi_inmaterial b on b.no_barcode_old = a.idbpb_det where tgl_mut BETWEEN '$start_date' and '$end_date' AND a.status = 'Y' AND b.status = 'Y' GROUP BY no_barcode ) map on map.idbpb_det = a.no_barcode ),
 
             trx_out AS (select CASE 
                 WHEN id_roll = 'F229331' THEN 'F246048'
