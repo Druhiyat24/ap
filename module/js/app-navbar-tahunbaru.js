@@ -5,7 +5,7 @@
    Berkas kembar, isinya SAMA - ubah dua-duanya:
      ap_dev/module/js/app-navbar-tahunbaru.js
      ar_dev/assets/nds/tahunbaru/nds-tahunbaru.js
-   Hanya dimuat kalau login_event() = 'tahunbaru' (31 Des s/d 31 Jan).
+   Hanya dimuat kalau login_event() = 'tahunbaru' (28 Des s/d 31 Jan).
 
    Cara kerja: sebuah <canvas> ditempel DI BELAKANG isi navbar/sidebar
    (z-index -1; wadahnya sudah punya z-index sendiri, jadi menu & dropdown

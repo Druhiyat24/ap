@@ -11,7 +11,7 @@ if (!TAMPILAN_BARU) {
 }
 
 // Tampilan baru punya TIGA wajah. Yang dipakai ditentukan login_event() di
-// tampilan.php: 'natal' 1-30 Desember, 'tahunbaru' 31 Desember s/d 31 Januari,
+// tampilan.php: 'natal' 1-27 Desember, 'tahunbaru' 28 Desember s/d 31 Januari,
 // 'original' di bulan lain. Berkas ini sengaja tinggal jadi penunjuk jalan
 // saja - halamannya ada di login_original.php, login_natal.php dan
 // login_tahunbaru.php.

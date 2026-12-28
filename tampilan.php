@@ -8,7 +8,7 @@
                           warna tombol lama diseragamkan, ikon di judul halaman lama
                           (hanya kalau TAMPILAN_BARU true)
                   false = matikan ketiganya saja
-   LOGIN_EVENT    'auto'      = ikut tanggal - 1-30 DESEMBER edisi Natal, 31 DESEMBER
+   LOGIN_EVENT    'auto'      = ikut tanggal - 1-27 DESEMBER edisi Natal, 28 DESEMBER
                                 s/d 31 JANUARI edisi Tahun Baru (login + hiasan navbar),
                                 tanggal lain biasa
                   'natal'     = paksa edisi Natal (buat melihatnya di luar Desember)
@@ -28,11 +28,11 @@ if (!defined('TEMA_INTERAKSI')) {
 /* Edisi Desember/Natal halaman login - diminta pemakai 25 Nov 2026
    ("ini hanya desember saja, jadi yang sekarang ada simpan sebagai
    login_original, ini buat untuk event desember atau natal saja").
-   Biarkan 'auto': tiap 1 Desember menyala sendiri, tiap 31 Desember mati
+   Biarkan 'auto': tiap 1 Desember menyala sendiri, tiap 28 Desember mati
    sendiri, tidak perlu diingat-ingat.
    Edisi Januari/Tahun Baru menyusul 21 Des 2026 (rancangan pemakai di
-   D:\File Project\login): 31 Desember berganti sendiri dari Natal ke Tahun
-   Baru (diminta pemakai 24 Des 2026: "natal hanya sampai 30 desember"),
+   D:\File Project\login): 28 Desember berganti sendiri dari Natal ke Tahun
+   Baru (pemakai 24 Des 2026: mulai 31 Des; 28 Des 2026: "langsung saja hari ini"),
    1 Februari kembali biasa. */
 if (!defined('LOGIN_EVENT')) {
     define('LOGIN_EVENT', 'auto');
@@ -60,7 +60,7 @@ if (!function_exists('login_event')) {
         $kini  = new DateTime('now', new DateTimeZone('Asia/Jakarta'));
         $bulan = (int) $kini->format('n');
         $tgl   = (int) $kini->format('j');
-        if ($bulan === 12 && $tgl === 31) { return 'tahunbaru'; } // malam tahun baru
+        if ($bulan === 12 && $tgl >= 28) { return 'tahunbaru'; } // mulai 28 Des
         if ($bulan === 12) { return 'natal'; }
         if ($bulan === 1)  { return 'tahunbaru'; }
         return 'original';

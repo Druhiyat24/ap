@@ -1,7 +1,7 @@
 <?php
 /* ===========================================================================
    LOGIN NDS - EDISI JANUARI / TAHUN BARU.
-   Menyala sendiri 31 Des s/d 31 Jan lewat login_event() di tampilan.php,
+   Menyala sendiri 28 Des s/d 31 Jan lewat login_event() di tampilan.php,
    mati sendiri 1 Februari. Saudaranya: login_natal.php (Desember),
    login_original.php (bulan lain).
 
