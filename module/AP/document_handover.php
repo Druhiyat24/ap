@@ -115,12 +115,19 @@ $decFlag  = ($type === 'bpb') ? 'dec_bpb' : 'dec';
             <label for="keterangan"><b>Description</b></label>
             <select class="form-control selectpicker" name="keterangan" id="keterangan" data-dropup-auto="false" data-live-search="true">
               <option value="ALL" selected>ALL</option>
+              <?php if ($type === 'invoice'): ?>
+                <?php // Invoice: cukup arah serahnya. Tabel tetap tampil lengkap (Transfer/Accept/Cancel From ...). ?>
+                <option value="Finance To Accounting">Finance To Accounting</option>
+                <option value="Accounting To Purchasing">Accounting To Purchasing</option>
+                <option value="Purchasing To Finance">Purchasing To Finance</option>
+              <?php else: ?>
               <?php
               $sql = mysqli_query($conn1, "select distinct(nama_status) nama_status from ir_status where status = '$decFlag' order by id ASC");
               while ($row = mysqli_fetch_array($sql)) {
                   echo '<option value="' . htmlspecialchars($row['nama_status'], ENT_QUOTES) . '">' . htmlspecialchars($row['nama_status'], ENT_QUOTES) . '</option>';
               }
               ?>
+              <?php endif; ?>
             </select>
           </div>
         </div>
@@ -140,6 +147,7 @@ $decFlag  = ($type === 'bpb') ? 'dec_bpb' : 'dec';
           <div class="col-md-6 mb-2">
             <button type="button" id="submit" class="btn btn-sm text-white mr-2" style="background-color:rgb(46,139,87);height:38px;"><i class="fa fa-search"></i> Search</button>
             <button type="button" id="reset" class="btn btn-sm text-white" style="background-color:rgb(250,69,1);height:38px;"><i class="fa fa-repeat"></i> Reset</button>
+            <button type="button" id="dh-excel" class="btn btn-sm text-white" style="background-color:#1D6F42;height:38px;"><i class="fa fa-file-excel-o"></i> Excel</button>
           </div>
         </div>
       </form>
@@ -274,6 +282,7 @@ $decFlag  = ($type === 'bpb') ? 'dec_bpb' : 'dec';
 <script language="JavaScript" src="../css/4.1.1/datatables.min.js"></script>
 <script language="JavaScript" src="../css/4.1.1/bootstrap-datepicker.js"></script>
 <script language="JavaScript" src="../css/4.1.1/bootstrap-select.min.js"></script>
+<script language="JavaScript" src="../css/4.1.1/exceljs.min.js"></script>
 
 <script>
   var DH_TYPE = <?= json_encode($type) ?>;
@@ -294,6 +303,7 @@ $decFlag  = ($type === 'bpb') ? 'dec_bpb' : 'dec';
     ];
     if (DH_TYPE === 'invoice') cols.push({ data: 'action', orderable: false, className: 'text-center' });
 
+    var dhFilter = {}; // filter saat data terakhir dimuat (untuk judul Excel)
     var table = $('#datatable').DataTable({
       ajax: {
         url: 'ajx_document_handover.php',
@@ -305,6 +315,12 @@ $decFlag  = ($type === 'bpb') ? 'dec_bpb' : 'dec';
           d.keterangan = $('#keterangan').val();
           d.start_date = $('#start_date').val();
           d.end_date   = $('#end_date').val();
+          dhFilter = {
+            supp: $('#nama_supp option:selected').text(),
+            status: $('#status option:selected').text(),
+            ket: $('#keterangan option:selected').text(),
+            from: d.start_date, to: d.end_date
+          };
         },
         dataSrc: 'data'
       },
@@ -353,7 +369,112 @@ $decFlag  = ($type === 'bpb') ? 'dec_bpb' : 'dec';
     $('#dh-toolbar').on('click', 'button[data-href]', function () {
       location.href = $(this).data('href');
     });
+
+    // Excel: isi tabel (semua halaman, ikut kotak Search tabel) + detail IR/BPB per transfer.
+    $('#dh-excel').on('click', function () {
+      if (typeof ExcelJS === 'undefined') { alert('Excel library failed to load.'); return; }
+      var rows = table.rows({ search: 'applied', order: 'applied' }).data().toArray();
+      if (!rows.length) { alert('No data to export.'); return; }
+
+      var btn = $(this).prop('disabled', true);
+      var docs = rows.map(function (r) { return teksPolos(r.no_doc); });
+      $.post('ajx_document_handover_detail.php', { type: DH_TYPE, docs: JSON.stringify(docs) }, null, 'json')
+        .done(function (detail) {
+          var wb = dhBukuExcel(rows, detail || {}, {
+            type: DH_TYPE,
+            judul: 'DOCUMENT HANDOVER - ' + $('#dh-type option:selected').text(),
+            filter: dhFilter
+          });
+          wb.xlsx.writeBuffer().then(function (buf) {
+            unduh(buf, 'document-handover-' + DH_TYPE + '_' + dhFilter.from + '_' + dhFilter.to + '.xlsx');
+          });
+        })
+        .fail(function () { alert('Failed to load detail data.'); })
+        .always(function () { btn.prop('disabled', false); });
+    });
   });
+
+  // ===== EXCEL =====
+  // Excel biasa: 1 baris per IR / BPB, data transfer ditulis ulang di tiap
+  // baris (tanpa merge). Border tipis, judul kolom tebal, tanpa warna.
+  function dhBukuExcel(rows, detail, info) {
+    var isBpb = info.type === 'bpb';
+    // [judul kolom, lebar, format]. Supplier, Amount & Status = per IR / BPB.
+    var kolom = [
+      ['No', 6], [isBpb ? 'No Transfer' : 'No Document', 24], [isBpb ? 'Transfer Date' : 'Document Date', 15, 'tgl'],
+      ['Supplier', 42], [isBpb ? 'No BPB' : 'No IR', 24], [isBpb ? 'BPB Date' : 'IR Date', 13, 'tgl']
+    ];
+    if (isBpb) kolom.push(['Curr', 7]); // BPB bisa USD / IDR
+    kolom.push(['Amount', 18, 'uang'], ['Status', 14], ['Description', 38], ['Created By', 14], ['Created Date', 20, 'jam']);
+    var FORMAT = { tgl: 'dd-mmm-yyyy', jam: 'dd-mmm-yyyy hh:mm:ss', uang: '#,##0.00' };
+
+    var wb = new ExcelJS.Workbook();
+    var ws = wb.addWorksheet('Document Handover');
+    ws.columns = kolom.map(function (k) { return { width: k[1] }; });
+
+    var f = info.filter;
+    ws.addRow([info.judul]).font = { bold: true };
+    ws.addRow(['Input Date: ' + f.from + ' to ' + f.to]);
+    ws.addRow(['Status: ' + f.status + '   |   Supplier: ' + f.supp + '   |   Description: ' + f.ket]);
+    ws.addRow([]);
+
+    var head = ws.addRow(kolom.map(function (k) { return k[0]; }));
+    head.font = { bold: true };
+    head.alignment = { horizontal: 'center' };
+    var rHead = head.number;
+
+    var no = 0;
+    rows.forEach(function (r) {
+      var noDoc = teksPolos(r.no_doc);
+      // tanpa detail (seharusnya tidak terjadi) -> pakai data baris tabel
+      var lines = (detail[noDoc] && detail[noDoc].length) ? detail[noDoc]
+                : [{ supplier: teksPolos(r.supplier), amount: r.total_raw, status: teksPolos(r.status) }];
+      lines.forEach(function (d) {
+        var baris = [++no, noDoc, tglJs(r.tgl_raw) || teksPolos(r.tgl), d.supplier || '', d.no || '', tglJs(d.tgl) || ''];
+        if (isBpb) baris.push(d.curr || '');
+        baris.push(d.amount, d.status || '', teksPolos(r.keterangan), teksPolos(r.created_by),
+                   tglJs(r.created_date) || teksPolos(r.created_date));
+        ws.addRow(baris);
+      });
+    });
+
+    // Border tipis + format angka/tanggal
+    var garis = { style: 'thin' };
+    for (var r = rHead; r <= ws.rowCount; r++) {
+      for (var c = 1; c <= kolom.length; c++) {
+        var cell = ws.getCell(r, c);
+        cell.border = { top: garis, left: garis, bottom: garis, right: garis };
+        var fmt = FORMAT[kolom[c - 1][2]];
+        if (r > rHead && fmt) cell.numFmt = fmt;
+      }
+    }
+    return wb;
+  }
+
+  // Simpan hasil ExcelJS sebagai file unduhan
+  function unduh(buf, nama) {
+    var blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = nama;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
+  // Teks dari JSON masih ter-escape HTML (&amp; dst) -> jadikan teks biasa.
+  function teksPolos(html) {
+    var d = document.createElement('div');
+    d.innerHTML = html || '';
+    return (d.textContent || '').trim();
+  }
+
+  // 'YYYY-MM-DD' / 'YYYY-MM-DD HH:MM:SS' -> Date (UTC, supaya tanggal tidak bergeser)
+  function tglJs(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}):(\d{2}))?$/.exec(teksPolos(s));
+    if (!m || m[1] === '0000') return '';
+    return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)));
+  }
 </script>
 </body>
 </html>

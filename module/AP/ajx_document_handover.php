@@ -26,7 +26,13 @@ $dateCol = 'tgl_input';
 $conds = ["$dateCol BETWEEN '" . $e($sd) . "' AND '" . $e($ed) . "'"];
 if ($supp !== 'ALL' && $supp !== '') $conds[] = "nama_supp = '" . $e($supp) . "'";
 if ($stat !== 'ALL' && $stat !== '') $conds[] = "status = '" . $e($stat) . "'";
-if ($ket  !== 'ALL' && $ket  !== '') $conds[] = "keterangan = '" . $e($ket) . "'";
+// Description Invoice cuma arah (mis. "Finance To Accounting") -> ambil
+// Transfer/Accept/Cancel From arah itu. BPB tetap cocok persis.
+if ($ket !== 'ALL' && $ket !== '') {
+    $conds[] = ($type === 'invoice')
+        ? "keterangan LIKE '%From " . $e($ket) . "'"
+        : "keterangan = '" . $e($ket) . "'";
+}
 $where = 'WHERE ' . implode(' AND ', $conds);
 
 if ($type === 'bpb') {
@@ -44,7 +50,7 @@ if ($type === 'bpb') {
         (select no_transfer,COUNT(status) s_cancel from ir_trans_bpb where status = 'Cancel' GROUP BY no_transfer) c on c.no_transfer = a.no_transfer LEFT JOIN
         (select no_transfer,COUNT(status) s_approved from ir_trans_bpb where status = 'Approved' GROUP BY no_transfer) d on d.no_transfer = a.no_transfer) a) b on b.no_trans = a.no_transfer) a $where";
 } else {
-    $sql = "select * from (select 'IR' id,doc_number,tgl_penerimaan,nama_supp,total_amount, IF(status != 'Cancel','Received','Cancel')status, CONCAT(created_by,' (',created_date,')') create_user, 'Received Invoice' keterangan, COALESCE(no_reff,'-') no_reff, DATE(created_date) tgl_input from ir_invoice_supp_h
+    $sql = "select * from (select 'IR' id,doc_number,tgl_penerimaan,nama_supp,total_amount, IF(status != 'Cancel','Received','Cancel')status, CONCAT(created_by,' (',created_date,')') create_user, 'Received Invoice' keterangan, COALESCE(no_reff,'-') no_reff, DATE(created_date) tgl_input, created_by, created_date from ir_invoice_supp_h
         UNION
         select id,a.no_trans,tgl_trans,nama_supp,amount,status,create_user,CASE
         WHEN nama_trans = 'TFTA' and status like '%Approved%' THEN 'Accept From Finance To Accounting'
@@ -56,7 +62,7 @@ if ($type === 'bpb') {
         WHEN nama_trans = 'TPTF' and status like '%Approved%' THEN 'Accept From Purchasing To Finance'
         WHEN nama_trans = 'TPTF' and status = 'Post' THEN 'Transfer From Purchasing To Finance'
         WHEN nama_trans = 'TPTF' and status = 'Cancel' THEN 'Cancel From Purchasing To Finance'
-        END as keterangan, '-', a.tgl_input from (select 'TF' id,nama_trans,no_trans,tgl_trans,nama_supp,SUM(amount) amount,DATE(MIN(created_date)) tgl_input,CONCAT(created_by,' (',created_date,')') create_user from ir_trans_invoice_supp GROUP BY no_trans) a inner join (select no_trans,CASE
+        END as keterangan, '-', a.tgl_input, a.created_by, a.created_date from (select 'TF' id,nama_trans,no_trans,tgl_trans,nama_supp,SUM(amount) amount,DATE(MIN(created_date)) tgl_input,CONCAT(created_by,' (',created_date,')') create_user,created_by,created_date from ir_trans_invoice_supp GROUP BY no_trans) a inner join (select no_trans,CASE
         WHEN s_post > 0 THEN 'Post'
         WHEN s_cancel > 0 and s_approved = 0 THEN 'Cancel'
         WHEN s_cancel = 0 and s_approved > 0 THEN 'Approved'
@@ -88,9 +94,13 @@ while ($res && ($r = mysqli_fetch_assoc($res))) {
         'tgl_raw'    => $esc($tgl),
         'supplier'   => $esc($r['nama_supp']),
         'total'      => number_format((float) $amt, 2),
+        'total_raw'  => (float) $amt, // angka polos untuk ekspor Excel
         'status'     => $esc($r['status']),
         'keterangan' => $esc($r['keterangan']),
         'user'       => $esc($r['create_user']),
+        // dipisah untuk ekspor Excel (BPB: created_at)
+        'created_by'   => $esc($r['created_by']),
+        'created_date' => $esc($type === 'bpb' ? $r['created_at'] : $r['created_date']),
         'no_reff'    => $esc($reff),
         'action'     => $action,
     ];
