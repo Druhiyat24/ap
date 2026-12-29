@@ -52,6 +52,8 @@
             <th style="text-align: center; vertical-align: middle;">Status</th>
             <th style="text-align: center; vertical-align: middle;">Create By</th>
             <th style="text-align: center; vertical-align: middle;">Create Date</th>
+            <th style="text-align: center; vertical-align: middle;">Approved By</th>
+            <th style="text-align: center; vertical-align: middle;">Approved Date</th>
         </tr>
         <?php
         // koneksi database
@@ -73,9 +75,19 @@
         }
         $where = count($conditions) ? ('where ' . implode(' and ', $conditions)) : '';
 
-        $sql = mysqli_query($conn2,"select a.no_pci,a.tgl_pci,a.reff,if(a.reff_doc = '','-',a.reff_doc) as reff_doc,if(a.oth_doc = '','-',a.oth_doc) as oth_doc, a.curr, b.nama_coa,a.amount,if(a.deskripsi = '','-',a.deskripsi) as deskripsi,a.status, a.create_by, a.create_date, cf.show_subcategory as cash_flow_category from c_petty_cashin_h a left join mastercoa_v2 b on b.no_coa = a.coa_akun left join master_cash_flow cf on cf.id = a.id_cash_flow $where group by a.no_pci");
+        $sql = mysqli_query($conn2,"select a.no_pci,a.tgl_pci,a.reff,if(a.reff_doc = '','-',a.reff_doc) as reff_doc,if(a.oth_doc = '','-',a.oth_doc) as oth_doc, a.curr, b.nama_coa,a.amount,if(a.deskripsi = '','-',a.deskripsi) as deskripsi,a.status, a.create_by, a.create_date, a.approve_by, a.approve_date, cf.show_subcategory as cash_flow_category from c_petty_cashin_h a left join mastercoa_v2 b on b.no_coa = a.coa_akun left join master_cash_flow cf on cf.id = a.id_cash_flow $where group by a.no_pci");
 
         // echo "select a.no_pci,a.tgl_pci,a.reff,if(a.reff_doc = '','-',a.reff_doc) as reff_doc,if(a.oth_doc = '','-',a.oth_doc) as oth_doc, a.curr, b.nama_coa,a.amount,if(a.deskripsi = '','-',a.deskripsi) as deskripsi,a.status, a.create_by, a.create_date from c_petty_cashin_h a left join mastercoa_v2 b on b.no_coa = a.coa_akun $where group by a.no_pci";
+
+        // Approval bisa kosong - dokumen belum di-approve, atau dokumen lama
+        // yang sudah Approved tapi kolomnya tidak pernah terisi (dicek di
+        // produksi 29 Des 2026: 63 baris di Petty Cash Out). Tanpa penjaga
+        // ini strtotime('') menulis tanggal HARI INI - angka palsu yang tidak
+        // kelihatan salah. Yang kosong ditulis strip saja.
+        $fAppr = function ($v) {
+            return (!empty($v) && strpos((string) $v, '0000-00-00') === false)
+                 ? date("d-M-Y H:i:s", strtotime($v)) : '-';
+        };
 
         $no = 1;
 
@@ -111,6 +123,8 @@
             <td value = "'.$row['status'].'">'.$row['status'].'</td>
             <td value = "'.$row['create_by'].'">'.$row['create_by'].'</td>
             <td value = "'.$row['create_date'].'">'.date("d-M-Y H:i:s",strtotime($row['create_date'])).'</td>
+            <td value = "'.(!empty($row['approve_by']) ? $row['approve_by'] : '-').'">'.(!empty($row['approve_by']) ? $row['approve_by'] : '-').'</td>
+            <td value = "'.$fAppr($row['approve_date']).'">'.$fAppr($row['approve_date']).'</td>
             ';
 
             ?>
