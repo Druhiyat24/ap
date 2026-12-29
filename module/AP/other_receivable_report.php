@@ -1,6 +1,8 @@
 <?php include '../header.php' ?>
 <?php /* Akun Piutang Lain-Lain jalur BPB (1.34.05 + 1.34.71) - lihat or_coa.php */ ?>
 <?php include_once 'or_coa.php'; ?>
+<?php /* Tambahan khusus akun jasa 1.34.71 - lihat or_jasa.php */ ?>
+<?php include_once 'or_jasa.php'; ?>
 <style >
     .modal {
       text-align: center;
@@ -244,38 +246,79 @@ if (orCoaBpbAdalah($coa_number)) {
 
 /* ---------------- 1.34.05: 36 kolom bergrup ---------------- */
 /* garis warna penanda grup di bawah judulnya (anak ke-11 s/d ke-18) */
-#mytable2.or-tbl-grp thead tr:first-child th:nth-child(n+11) { border-bottom: 3px solid transparent !important; }
-#mytable2.or-tbl-grp thead tr:first-child th:nth-child(11) { border-bottom-color:#94a3b8 !important; } /* Beginning */
-#mytable2.or-tbl-grp thead tr:first-child th:nth-child(12) { border-bottom-color:#22c07f !important; } /* Addition */
-#mytable2.or-tbl-grp thead tr:first-child th:nth-child(13) { border-bottom-color:#f0a413 !important; } /* Addition Return */
-#mytable2.or-tbl-grp thead tr:first-child th:nth-child(14) { border-bottom-color:#ec4899 !important; } /* Deduction Return */
-#mytable2.or-tbl-grp thead tr:first-child th:nth-child(15) { border-bottom-color:#f4635f !important; } /* Deduction (ALK) */
-#mytable2.or-tbl-grp thead tr:first-child th:nth-child(16) { border-bottom-color:#6366f1 !important; } /* Deduction (GM) */
-#mytable2.or-tbl-grp thead tr:first-child th:nth-child(17) { border-bottom-color:#a855f7 !important; } /* Forex */
-#mytable2.or-tbl-grp thead tr:first-child th:nth-child(18) { border-bottom-color:#38bdf8 !important; } /* Ending */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) thead tr:first-child th:nth-child(n+11) { border-bottom: 3px solid transparent !important; }
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) thead tr:first-child th:nth-child(11) { border-bottom-color:#94a3b8 !important; } /* Beginning */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) thead tr:first-child th:nth-child(12) { border-bottom-color:#22c07f !important; } /* Addition */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) thead tr:first-child th:nth-child(13) { border-bottom-color:#f0a413 !important; } /* Addition Return */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) thead tr:first-child th:nth-child(14) { border-bottom-color:#ec4899 !important; } /* Deduction Return */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) thead tr:first-child th:nth-child(15) { border-bottom-color:#f4635f !important; } /* Deduction (ALK) */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) thead tr:first-child th:nth-child(16) { border-bottom-color:#6366f1 !important; } /* Deduction (GM) */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) thead tr:first-child th:nth-child(17) { border-bottom-color:#a855f7 !important; } /* Forex */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) thead tr:first-child th:nth-child(18) { border-bottom-color:#38bdf8 !important; } /* Ending */
 
 /* latar per grup */
-#mytable2.or-tbl-grp tbody td:nth-child(n+11):nth-child(-n+13) { background:#f1f5f9; } /* Beginning */
-#mytable2.or-tbl-grp tbody td:nth-child(n+14):nth-child(-n+16) { background:#ecfdf3; } /* Addition */
-#mytable2.or-tbl-grp tbody td:nth-child(n+17):nth-child(-n+19) { background:#fffbeb; } /* Addition Return */
-#mytable2.or-tbl-grp tbody td:nth-child(n+20):nth-child(-n+24) { background:#fdf2f8; } /* Deduction Return */
-#mytable2.or-tbl-grp tbody td:nth-child(n+25):nth-child(-n+27) { background:#fef2f2; } /* Deduction (ALK) */
-#mytable2.or-tbl-grp tbody td:nth-child(n+28):nth-child(-n+30) { background:#eef2ff; } /* Deduction (GM) */
-#mytable2.or-tbl-grp tbody td:nth-child(n+31):nth-child(-n+33) { background:#f5f3ff; } /* Forex */
-#mytable2.or-tbl-grp tbody td:nth-child(n+34):nth-child(-n+36) { background:#f0f9ff; } /* Ending */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+11):nth-child(-n+13) { background:#f1f5f9; } /* Beginning */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+14):nth-child(-n+16) { background:#ecfdf3; } /* Addition */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+17):nth-child(-n+19) { background:#fffbeb; } /* Addition Return */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+20):nth-child(-n+24) { background:#fdf2f8; } /* Deduction Return */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+25):nth-child(-n+27) { background:#fef2f2; } /* Deduction (ALK) */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+28):nth-child(-n+30) { background:#eef2ff; } /* Deduction (GM) */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+31):nth-child(-n+33) { background:#f5f3ff; } /* Forex */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+34):nth-child(-n+36) { background:#f0f9ff; } /* Ending */
 
 /* kolom Currency - isinya berulang, dikalemkan */
-#mytable2.or-tbl-grp tbody td:nth-child(11), #mytable2.or-tbl-grp tbody td:nth-child(14),
-#mytable2.or-tbl-grp tbody td:nth-child(17), #mytable2.or-tbl-grp tbody td:nth-child(22),
-#mytable2.or-tbl-grp tbody td:nth-child(25), #mytable2.or-tbl-grp tbody td:nth-child(28),
-#mytable2.or-tbl-grp tbody td:nth-child(31), #mytable2.or-tbl-grp tbody td:nth-child(34)
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(11), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(14),
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(17), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(22),
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(25), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(28),
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(31), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(34)
     { color:#64748b; font-size:11.5px; font-weight:600; }
 
 /* kolom Eqv IDR - angka utama, ditebalkan & diberi garis pemisah grup */
-#mytable2.or-tbl-grp tbody td:nth-child(13), #mytable2.or-tbl-grp tbody td:nth-child(16),
-#mytable2.or-tbl-grp tbody td:nth-child(19), #mytable2.or-tbl-grp tbody td:nth-child(24),
-#mytable2.or-tbl-grp tbody td:nth-child(27), #mytable2.or-tbl-grp tbody td:nth-child(30),
-#mytable2.or-tbl-grp tbody td:nth-child(33), #mytable2.or-tbl-grp tbody td:nth-child(36)
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(13), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(16),
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(19), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(24),
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(27), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(30),
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(33), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(36)
+    { font-weight:700; color:#0f172a; border-right:1px solid #aebbcd !important; }
+
+/* ---------------- 1.34.71 jasa: sama, digeser satu kolom ----------------
+   Kolom Season menyisip di urutan ke-11, jadi SELURUH nomor kolom grup
+   di atas maju satu. Aturan di atas dikunci dengan :not(.or-tbl-ssn)
+   supaya warnanya tidak dipakai dua kali dan ikut geser.
+   Baris Total TIDAK perlu digeser: sel pertamanya memakai colspan,
+   jadi jumlah anaknya tetap sama. */
+/* garis warna penanda grup di bawah judulnya (anak ke-12 s/d ke-19) */
+#mytable2.or-tbl-grp.or-tbl-ssn thead tr:first-child th:nth-child(n+12) { border-bottom: 3px solid transparent !important; }
+#mytable2.or-tbl-grp.or-tbl-ssn thead tr:first-child th:nth-child(12) { border-bottom-color:#94a3b8 !important; } /* Beginning */
+#mytable2.or-tbl-grp.or-tbl-ssn thead tr:first-child th:nth-child(13) { border-bottom-color:#22c07f !important; } /* Addition */
+#mytable2.or-tbl-grp.or-tbl-ssn thead tr:first-child th:nth-child(14) { border-bottom-color:#f0a413 !important; } /* Addition Return */
+#mytable2.or-tbl-grp.or-tbl-ssn thead tr:first-child th:nth-child(15) { border-bottom-color:#ec4899 !important; } /* Deduction Return */
+#mytable2.or-tbl-grp.or-tbl-ssn thead tr:first-child th:nth-child(16) { border-bottom-color:#f4635f !important; } /* Deduction (ALK) */
+#mytable2.or-tbl-grp.or-tbl-ssn thead tr:first-child th:nth-child(17) { border-bottom-color:#6366f1 !important; } /* Deduction (GM) */
+#mytable2.or-tbl-grp.or-tbl-ssn thead tr:first-child th:nth-child(18) { border-bottom-color:#a855f7 !important; } /* Forex */
+#mytable2.or-tbl-grp.or-tbl-ssn thead tr:first-child th:nth-child(19) { border-bottom-color:#38bdf8 !important; } /* Ending */
+
+/* latar per grup */
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+12):nth-child(-n+14) { background:#f1f5f9; } /* Beginning */
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+15):nth-child(-n+17) { background:#ecfdf3; } /* Addition */
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+18):nth-child(-n+20) { background:#fffbeb; } /* Addition Return */
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+21):nth-child(-n+25) { background:#fdf2f8; } /* Deduction Return */
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+26):nth-child(-n+28) { background:#fef2f2; } /* Deduction (ALK) */
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+29):nth-child(-n+31) { background:#eef2ff; } /* Deduction (GM) */
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+32):nth-child(-n+34) { background:#f5f3ff; } /* Forex */
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+35):nth-child(-n+37) { background:#f0f9ff; } /* Ending */
+
+/* kolom Currency - isinya berulang, dikalemkan */
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(12), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(15),
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(18), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(23),
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(26), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(29),
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(32), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(35)
+    { color:#64748b; font-size:11.5px; font-weight:600; }
+
+/* kolom Eqv IDR - angka utama, ditebalkan & diberi garis pemisah grup */
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(14), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(17),
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(20), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(25),
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(28), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(31),
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(34), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(37)
     { font-weight:700; color:#0f172a; border-right:1px solid #aebbcd !important; }
 
 /* ---------------- COA lain: 13 kolom biasa ---------------- */
@@ -325,6 +368,11 @@ if (orCoaBpbAdalah($coa_number)) {
             if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                 $or_grup = (isset($_POST['coa_number']) && orCoaBpbAdalah($_POST['coa_number']))
                          ? ' or-tbl or-tbl-grp' : ' or-tbl or-tbl-04';
+                /* Akun jasa punya satu kolom lebih (Season), jadi warna grupnya
+                   dipakai dari aturan yang nomor kolomnya sudah digeser. */
+                if (isset($_POST['coa_number']) && orJasaAktif($_POST['coa_number'])) {
+                    $or_grup .= ' or-tbl-ssn';
+                }
             }
             ?>
             <table id="mytable2" class="table table-striped table-bordered text-nowrap<?php echo $or_grup; ?>" role="grid" cellspacing="0" width="100%">
@@ -384,6 +432,7 @@ $OR_FX_BPB = "'" . implode("','", $OR_FX_ARR) . "'";
                                 <th rowspan="2" style="text-align:center;vertical-align:middle;">BPB Date</th>
                                 <th rowspan="2" style="text-align:center;vertical-align:middle;">Supplier</th>
                                 <th rowspan="2" style="text-align:center;vertical-align:middle;">Buyer</th>
+                                ' . (orJasaAktif($coa_number) ? orJasaThSeason(true) : '') . '
                                 <th rowspan="2" style="text-align:center;vertical-align:middle;">No Req</th>
                                 <th rowspan="2" style="text-align:center;vertical-align:middle;">Req Date</th>
                                 <th rowspan="2" style="text-align:center;vertical-align:middle;">No DN</th>
@@ -655,6 +704,9 @@ $ost_dn = 0;
 /* Selisih kurs BPB valas, alokasi mulai 1 Nov 2026 - lihat or_fx_kurs.php */
 include_once 'or_fx_kurs.php';
 $OR_FX_USD = orFxAlokasi($conn2, $start_date, $end_date);
+/* Kolom Season akun jasa - petanya dibaca sekali. Lihat or_jasa.php. */
+$jasa = orJasaAktif($coa_number);
+$season_bpb = $jasa ? orJasaSeasonBpb($conn2) : array();
 while($row2 = mysqli_fetch_array($sql)){
     $saldo_awal = isset($row2['saldo_awal']) ? $row2['saldo_awal'] : 0;
     $tambah = isset($row2['tambah']) ? $row2['tambah'] : 0;
@@ -761,7 +813,8 @@ while($row2 = mysqli_fetch_array($sql)){
         <td style="text-align : left;" value = "'.$no_bpb_tampil.'">'.$no_bpb_tampil.'</td>
         <td style="width: 100px;" value = "'.$tgl_bpb_tampil.'">'.date("d-M-Y",strtotime($tgl_bpb_tampil)).'</td>
         <td style="text-align : left;" value = "'.$row2['supplier'].'">'.$row2['supplier'].'</td>
-        <td style="text-align : left;" value = "'.$row2['buyer'].'">'.$row2['buyer'].'</td>
+        <td style="text-align : left;" value = "'.$row2['buyer'].'">'.$row2['buyer'].'</td>'
+        . ($jasa ? orJasaSelSeason($season_bpb, $row2['bpbno_int']) : '') . '
         <td style="text-align : left;" value = "'.$row2['no_req'].'">'.$row2['no_req'].'</td>
         <td style="text-align : left;" value = "'.$row2['tgl_req'].'">'.$row2['tgl_req'].'</td>
         <td style="text-align : left;" value = "'.$row2['no_dn'].'">'.$row2['no_dn'].'</td>
@@ -782,8 +835,22 @@ while($row2 = mysqli_fetch_array($sql)){
     }
 }
 
+/* Baris tambahan akun jasa: saldo awal dari reklas GM ber-referensi BPB,
+   Debit Note washing charge, dan potongan ALK yang tidak menempel ke BPB
+   mana pun - semuanya tidak terbaca query di atas. Lihat or_jasa.php. */
+if ($jasa) {
+    foreach (orJasaBarisTambahan($conn2, $start_date, $end_date, $season_bpb) as $bj) {
+        $ttl_beg += $bj['beg_idr'];
+        $ttl_add += $bj['add_idr'];
+        $ttl_ded += $bj['alk_idr'];
+        $ttl_for += $bj['fgl_idr'];
+        $ttl_end += $bj['end_idr'];
+        echo orJasaBarisHtml($bj);
+    }
+}
+
 $baris_total = ' <tr >
-<th colspan="10" style="text-align : center;">Total</th>'
+<th colspan="' . ($jasa ? 11 : 10) . '" style="text-align : center;">Total</th>'
 . orGrupTotal($ttl_beg)
 . orGrupTotal($ttl_add)
 . orGrupTotal($ttl_add_ret)

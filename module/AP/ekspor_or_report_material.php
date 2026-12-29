@@ -29,11 +29,16 @@
     <?php
 /* Akun Piutang Lain-Lain jalur BPB (1.34.05 + 1.34.71) - lihat or_coa.php */
 include_once 'or_coa.php';
+/* Tambahan khusus akun jasa 1.34.71 - lihat or_jasa.php */
+include_once 'or_jasa.php';
     header("Content-type: application/vnd-ms-excel");
     header("Content-Disposition: attachment; filename=Other Receivable Material Report.xls");
     include '../../conn/conn.php';
     $start_date = date("d F Y",strtotime($_GET['start_date']));
     $end_date = date("d F Y",strtotime($_GET['end_date']));
+    /* Dibaca di sini juga supaya kepala tabel di bawah tahu akunnya. */
+    $coa_number = orCoaPilih(isset($_GET['coa_number']) ? $_GET['coa_number'] : '');
+    $jasa = orJasaAktif($coa_number);
 
     ?>
 
@@ -47,6 +52,7 @@ include_once 'or_coa.php';
             <th rowspan="2" style="text-align: center;vertical-align: middle;">BPB Date</th>
             <th rowspan="2" style="text-align: center;vertical-align: middle;">Supplier</th>
             <th rowspan="2" style="text-align: center;vertical-align: middle;">Buyer</th>
+            <?php if ($jasa) { echo orJasaThSeason(true); } ?>
             <th rowspan="2" style="text-align: center;vertical-align: middle;">No Req</th>
             <th rowspan="2" style="text-align: center;vertical-align: middle;">Req Date</th>
             <th rowspan="2" style="text-align: center;vertical-align: middle;">No DN</th>
@@ -290,6 +296,8 @@ $ost_dn = 0;
 /* Selisih kurs BPB valas, alokasi mulai 1 Nov 2026 - lihat or_fx_kurs.php */
 include_once 'or_fx_kurs.php';
 $OR_FX_USD = orFxAlokasi($conn2, $start_date, $end_date);
+/* Kolom Season akun jasa - petanya dibaca sekali. Lihat or_jasa.php. */
+$season_bpb = $jasa ? orJasaSeasonBpb($conn2) : array();
 while($row2 = mysqli_fetch_array($sql)){
     $no++;
     $saldo_awal = isset($row2['saldo_awal']) ? $row2['saldo_awal'] : 0;
@@ -380,7 +388,8 @@ while($row2 = mysqli_fetch_array($sql)){
         <td style="text-align : left;" value = "'.$no_bpb_tampil.'">'.$no_bpb_tampil.'</td>
         <td style="width: 100px;" value = "'.$tgl_bpb_tampil.'">'.date("d-M-Y",strtotime($tgl_bpb_tampil)).'</td>
         <td style="text-align : left;" value = "'.$row2['supplier'].'">'.$row2['supplier'].'</td>
-        <td style="text-align : left;" value = "'.$row2['buyer'].'">'.$row2['buyer'].'</td>
+        <td style="text-align : left;" value = "'.$row2['buyer'].'">'.$row2['buyer'].'</td>'
+        . ($jasa ? orJasaSelSeason($season_bpb, $row2['bpbno_int']) : '') . '
         <td style="text-align : left;" value = "'.$row2['no_req'].'">'.$row2['no_req'].'</td>
         <td style="text-align : left;" value = "'.$row2['tgl_req'].'">'.$row2['tgl_req'].'</td>
         <td style="text-align : left;" value = "'.$row2['no_dn'].'">'.$row2['no_dn'].'</td>
@@ -404,6 +413,21 @@ while($row2 = mysqli_fetch_array($sql)){
 <?php 
 
 }
+/* Baris tambahan akun jasa: saldo awal dari reklas GM ber-referensi BPB,
+   Debit Note washing charge, dan potongan ALK yang tidak menempel ke BPB
+   mana pun - semuanya tidak terbaca query di atas. Lihat or_jasa.php. */
+if ($jasa) {
+    foreach (orJasaBarisTambahan($conn2, $start_date, $end_date, $season_bpb) as $bj) {
+        $ttl_beg += $bj['beg_idr'];
+        $ttl_add += $bj['add_idr'];
+        $ttl_ded += $bj['alk_idr'];
+        $ttl_for += $bj['fgl_idr'];
+        $ttl_end += $bj['end_idr'];
+        $no++;
+        echo orJasaBarisHtml($bj, $no);
+    }
+}
+
 ?>
 </table>
 
