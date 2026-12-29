@@ -1,5 +1,7 @@
 <?php include '../header.php' ?>
 <?php require_once __DIR__ . "/pabean_functions.php"; ?>
+<?php require_once __DIR__ . "/lp_tahap_bpb.php"; ?>
+<?php require_once __DIR__ . "/lp_kategori_general.php"; ?>
 
     <!-- MAIN -->
     <div class="col p-4">
@@ -192,7 +194,12 @@
             <th style="text-align: center;vertical-align: middle;">No Invoice</th>
             <th style="text-align: center;vertical-align: middle;">Tgl Invoice</th>
             <th style="text-align: center;vertical-align: middle;">No Faktur</th>
-            <th style="text-align: center;vertical-align: middle;">Tgl Faktur</th> 
+            <th style="text-align: center;vertical-align: middle;">Tgl Faktur</th>
+            <!-- Empat tahap perjalanan BPB - lihat lp_tahap_bpb.php. -->
+            <th style="text-align: center;vertical-align: middle;">Tgl Create BPB</th>
+            <th style="text-align: center;vertical-align: middle;">Tgl Approve BPB</th>
+            <th style="text-align: center;vertical-align: middle;">Tgl Verifikasi BPB</th>
+            <th style="text-align: center;vertical-align: middle;">Tgl Approve Verifikasi</th>
         </tr>
     </thead>
    
@@ -274,6 +281,15 @@
 
     }
 
+    /* Empat tahap BPB (create, approve, verifikasi, approve verifikasi) -
+       dibaca SEKALI untuk seluruh periode, lalu dipetakan per nomor BPB.
+       Lihat lp_tahap_bpb.php kalau perlu alasan kenapa tidak ditempel ke
+       query laporannya. */
+    $tahap_bpb = lp_tahap_bpb($conn1, $start_date, $end_date);
+
+    /* Kategori barang untuk kolom Tipe Item - lihat lp_kategori_general.php. */
+    $kat_item = lp_kategori_item($conn1);
+
     $asal = '';
     $rates = 0;
     $dpp_idr = 0;
@@ -340,10 +356,14 @@
         }elseif (strpos($no_bpb, 'WIP') !== false) {
             $asal = 'BARANG DALAM PROSES';
         }elseif (strpos($no_bpb, 'GEN') !== false) {
-            $asal = 'ITEM GENERAL';
+            /* Item General dirinci sampai kategori barangnya (mapping_category).
+               Barang yang belum punya kategori tetap tertulis ITEM GENERAL. */
+            $asal = isset($kat_item[$row['id_item']]) ? $kat_item[$row['id_item']] : 'ITEM GENERAL';
         }else{
             $asal = ''; 
         }
+
+        $tp = lp_tahap_ambil($tahap_bpb, $no_bpb);
 
         if ($price > 0 && $row['qty_good'] >= 0) {
         echo '<tr style="font-size:12px;text-align:center;">
@@ -380,7 +400,11 @@
             <td style="width: 150px;" value = "'.$no_inv.'">'.$no_inv.'</td>
             <td style="width: 100px;" value = "'.$tgl_inv.'">'.$tgl_inv.'</td>
             <td style="width: 150px;" value = "'.$no_faktur.'">'.$no_faktur.'</td>
-            <td style="width: 100px;" value = "'.$tgl_faktur.'">'.$tgl_faktur.'</td>';
+            <td style="width: 100px;" value = "'.$tgl_faktur.'">'.$tgl_faktur.'</td>
+            <td style="width: 100px;" value = "'.lp_tahap_tgl($tp['create_date']).'">'.lp_tahap_tgl($tp['create_date']).'</td>
+            <td style="width: 100px;" value = "'.lp_tahap_tgl($tp['approve_date']).'">'.lp_tahap_tgl($tp['approve_date']).'</td>
+            <td style="width: 100px;" value = "'.lp_tahap_tgl($tp['verif_date']).'">'.lp_tahap_tgl($tp['verif_date']).'</td>
+            <td style="width: 100px;" value = "'.lp_tahap_tgl($tp['app_verif_date']).'">'.lp_tahap_tgl($tp['app_verif_date']).'</td>';
             echo '</tr>';
         }else{ echo ''; }
 }?>

@@ -86,12 +86,19 @@ if (!empty($_GET['dl_token'])) {
             <th style="text-align: center;vertical-align: middle;">No Invoice</th>
             <th style="text-align: center;vertical-align: middle;">Tgl Invoice</th>
             <th style="text-align: center;vertical-align: middle;">No Faktur</th>
-            <th style="text-align: center;vertical-align: middle;">Tgl Faktur</th> 
+            <th style="text-align: center;vertical-align: middle;">Tgl Faktur</th>
+            <!-- Empat tahap perjalanan BPB - lihat lp_tahap_bpb.php. -->
+            <th style="text-align: center;vertical-align: middle;">Tgl Create BPB</th>
+            <th style="text-align: center;vertical-align: middle;">Tgl Approve BPB</th>
+            <th style="text-align: center;vertical-align: middle;">Tgl Verifikasi BPB</th>
+            <th style="text-align: center;vertical-align: middle;">Tgl Approve Verifikasi</th>
         </tr>
         <?php 
         // koneksi database
         include '../../conn/conn.php';
         require_once __DIR__ . "/pabean_functions.php";
+        require_once __DIR__ . "/lp_tahap_bpb.php";
+        require_once __DIR__ . "/lp_kategori_general.php";
         $nama_supp=$_GET['nama_supp'];
         $status =$_GET['status'];
         $start_date = date("Y-m-d",strtotime($_GET['start_date']));
@@ -148,6 +155,13 @@ if (!empty($_GET['dl_token'])) {
     }
 
         $no = 1;
+
+        /* Empat tahap BPB - dibaca SEKALI untuk seluruh periode, lalu
+           dipetakan per nomor BPB. Lihat lp_tahap_bpb.php. */
+        $tahap_bpb = lp_tahap_bpb($conn1, $start_date, $end_date);
+
+        /* Kategori barang untuk kolom Tipe Item - lihat lp_kategori_general.php. */
+        $kat_item = lp_kategori_item($conn1);
 
         while($row = mysqli_fetch_array($sql)){
 
@@ -211,10 +225,14 @@ if (!empty($_GET['dl_token'])) {
         }elseif (strpos($no_bpb, 'WIP') !== false) {
             $asal = 'BARANG DALAM PROSES';
         }elseif (strpos($no_bpb, 'GEN') !== false) {
-            $asal = 'ITEM GENERAL';
+            /* Item General dirinci sampai kategori barangnya (mapping_category).
+               Barang yang belum punya kategori tetap tertulis ITEM GENERAL. */
+            $asal = isset($kat_item[$row['id_item']]) ? $kat_item[$row['id_item']] : 'ITEM GENERAL';
         }else{
             $asal = ''; 
         }
+
+        $tp = lp_tahap_ambil($tahap_bpb, $no_bpb);
 
         if ($price > 0) {
         echo '<tr style="font-size:12px;text-align:center;">
@@ -254,6 +272,10 @@ if (!empty($_GET['dl_token'])) {
             <td style="text-align : left;" value = "'.$tgl_inv.'">'.$tgl_inv.'</td>
             <td style="text-align : left;" value = "'.$no_faktur.'">'.$no_faktur.'</td>
             <td style="text-align : left;" value = "'.$tgl_faktur.'">'.$tgl_faktur.'</td>
+            <td style="text-align : left;" value = "'.lp_tahap_tgl($tp['create_date']).'">'.lp_tahap_tgl($tp['create_date']).'</td>
+            <td style="text-align : left;" value = "'.lp_tahap_tgl($tp['approve_date']).'">'.lp_tahap_tgl($tp['approve_date']).'</td>
+            <td style="text-align : left;" value = "'.lp_tahap_tgl($tp['verif_date']).'">'.lp_tahap_tgl($tp['verif_date']).'</td>
+            <td style="text-align : left;" value = "'.lp_tahap_tgl($tp['app_verif_date']).'">'.lp_tahap_tgl($tp['app_verif_date']).'</td>
              </tr>';
         }else{ echo ''; }
         ?>
