@@ -7,7 +7,12 @@
 // Bootstrap 4.5 -> pakai ml-/mr- (bukan ms-/me-).
 // ============================================================================
 
+// Pilihan tanggal acuan (Actual / Invoice Received / Created) - lihat
+// ir_filter_tanggal.php, dipakai bareng oleh AJAX dan ekspor Excel.
+include_once 'ir_filter_tanggal.php';
+
 $isPost  = ($_SERVER['REQUEST_METHOD'] === 'POST');
+$fDate   = irTipeTanggal($isPost ? ($_POST['date_type'] ?? '') : '');
 $fSupp   = $isPost ? ($_POST['nama_supp'] ?? 'ALL') : 'ALL';
 $fStatus = $isPost ? ($_POST['status'] ?? 'ALL') : 'ALL';
 $fStart  = ($isPost && !empty($_POST['start_date'])) ? date('Y-m-d', strtotime($_POST['start_date'])) : date('Y-m-d');
@@ -46,7 +51,18 @@ while ($sq && ($sx = mysqli_fetch_assoc($sq))) { if (!empty($sx['st'])) $stOpts[
      / .app-dt di berkas ini tidak kena apa pun. -->
 <link rel="stylesheet" href="../css/app-skin.css">
 <style>
-/* Halaman-spesifik: hanya gaya modal detail. Sisanya di app-skin.css. */
+/* Halaman-spesifik: baris filter + gaya modal detail. Sisanya di app-skin.css. */
+/* ---- Baris filter: dua baris ----
+   Susunannya Status / Date Type / Supplier di baris 1, lalu From / To /
+   tombol di baris 2 - kolomnya sengaja lurus sejajar (2-2-3 di kedua baris).
+   JARAK ANTAR BARIS HARUS DITULIS DI SINI: kelas "g-3" di markup itu
+   kosakata Bootstrap 5, sedangkan halaman ini Bootstrap 4.5 - di sana
+   kelas itu tidak berpengaruh apa pun, jadi baris kedua menempel rapat
+   ke baris pertama. Margin bawah dipasang di tiap kolom lalu ditarik
+   balik di .row supaya tinggi panelnya tidak ikut bertambah. */
+#form-filter .row { margin-bottom: -14px; }
+#form-filter .row > [class*="col-"] { margin-bottom: 14px; }
+
 /* ---- KB detail modal ---- */
 #kbDetailModal .modal-dialog{ max-width:1500px; width:94vw; }
 #kbDetailModal .modal-content{ border:0; border-radius:16px; overflow:hidden; box-shadow:0 24px 70px rgba(15,23,42,.28); }
@@ -96,7 +112,25 @@ while ($sq && ($sx = mysqli_fetch_assoc($sq))) { if (!empty($sx['st'])) $stOpts[
     <div class="ftl-panel">
       <form id="form-filter" method="post" action="kontrabon_new.php">
         <div class="row g-3">
-          <div class="col-md-3">
+          <div class="col-md-2 fkb-stat">
+            <label class="form-label">Status</label>
+            <select class="form-control select2" name="status" title="Select Status">
+              <?php foreach ($stOpts as $st) {
+                  $sel = ($st === $fStatus) ? ' selected' : '';
+                  echo '<option value="' . htmlspecialchars($st) . '"' . $sel . '>' . htmlspecialchars($st) . '</option>';
+              } ?>
+            </select>
+          </div>
+          <div class="col-md-2 fkb-type">
+            <label class="form-label">Date Type</label>
+            <select class="form-control select2" name="date_type" title="Select Date Type">
+              <?php foreach (irTipeTanggalOpsi() as $dv => $dl) {
+                  $sel = ($dv === $fDate) ? ' selected' : '';
+                  echo '<option value="' . $dv . '"' . $sel . '>' . htmlspecialchars($dl) . '</option>';
+              } ?>
+            </select>
+          </div>
+          <div class="col-md-3 fkb-supp">
             <label class="form-label">Supplier</label>
             <select class="form-control select2" name="nama_supp" title="Select Supplier">
               <option value="ALL"<?= $fSupp === 'ALL' ? ' selected' : '' ?>>ALL</option>
@@ -109,20 +143,13 @@ while ($sq && ($sx = mysqli_fetch_assoc($sq))) { if (!empty($sx['st'])) $stOpts[
               ?>
             </select>
           </div>
-          <div class="col-md-2">
-            <label class="form-label">Status</label>
-            <select class="form-control select2" name="status" title="Select Status">
-              <?php foreach ($stOpts as $st) {
-                  $sel = ($st === $fStatus) ? ' selected' : '';
-                  echo '<option value="' . htmlspecialchars($st) . '"' . $sel . '>' . htmlspecialchars($st) . '</option>';
-              } ?>
-            </select>
-          </div>
-          <div class="col-md-2">
+          <!-- Pemutus baris: From/To/tombol turun ke baris berikutnya. -->
+          <div class="w-100"></div>
+          <div class="col-md-2 fkb-from">
             <label class="form-label">From</label>
             <input type="text" class="form-control form-control-sm tanggal" name="start_date" value="<?= date('d M Y', strtotime($fStart)) ?>" autocomplete="off">
           </div>
-          <div class="col-md-2">
+          <div class="col-md-2 fkb-to">
             <label class="form-label">To</label>
             <input type="text" class="form-control form-control-sm tanggal" name="end_date" value="<?= date('d M Y', strtotime($fEnd)) ?>" autocomplete="off">
           </div>
@@ -244,6 +271,7 @@ $(function () {
       data: function (d) {
         d.nama_supp  = $('[name=nama_supp]').val() || 'ALL';
         d.status     = $('[name=status]').val() || 'ALL';
+        d.date_type  = $('[name=date_type]').val() || 'actual';
         d.start_date = $('[name=start_date]').val() || '';
         d.end_date   = $('[name=end_date]').val() || '';
       },
@@ -285,6 +313,7 @@ $(function () {
     var p = $.param({
       nama_supp:  $('[name=nama_supp]').val() || 'ALL',
       status:     $('[name=status]').val() || 'ALL',
+      date_type:  $('[name=date_type]').val() || 'actual',
       start_date: $('[name=start_date]').val() || '',
       end_date:   $('[name=end_date]').val() || ''
     });

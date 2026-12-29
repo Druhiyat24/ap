@@ -6,6 +6,7 @@
 // atau ada transfer aktif (TFTA/TATP/TPTF non-Cancel).
 // ============================================================================
 include '../../conn/conn.php';
+include_once 'ir_filter_tanggal.php';
 header('Content-Type: application/json; charset=utf-8');
 
 $val = function ($k, $def = 'ALL') { return isset($_POST[$k]) && trim($_POST[$k]) !== '' ? trim($_POST[$k]) : $def; };
@@ -19,7 +20,10 @@ $fEnd    = !empty($_POST['end_date'])   ? date('Y-m-d', strtotime($_POST['end_da
 // Effective status = COALESCE(IR, kontrabon).
 $eff = "COALESCE(ih.status, kh.status)";
 
-$where = "WHERE COALESCE(kh.document_date, kh.kontrabon_date) BETWEEN '" . mysqli_real_escape_string($conn2, $fStart) . "' AND '" . mysqli_real_escape_string($conn2, $fEnd) . "'";
+// Tanggal acuan mengikuti dropdown Date Type di layar.
+$kolTgl = irKolomTanggal($_POST['date_type'] ?? '', 'kh');
+
+$where = "WHERE $kolTgl BETWEEN '" . mysqli_real_escape_string($conn2, $fStart) . "' AND '" . mysqli_real_escape_string($conn2, $fEnd) . "'";
 if ($fSupp !== 'ALL')   { $where .= " AND kh.nama_supp = '" . mysqli_real_escape_string($conn2, $fSupp) . "'"; }
 if ($fStatus !== 'ALL') { $where .= " AND $eff = '" . mysqli_real_escape_string($conn2, $fStatus) . "'"; }
 

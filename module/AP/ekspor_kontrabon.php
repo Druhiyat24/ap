@@ -13,10 +13,12 @@ use PhpOffice\PhpSpreadsheet\Style\Border;
 try {
     session_start();
     include '../../conn/conn.php';
+    include_once 'ir_filter_tanggal.php';
     date_default_timezone_set('Asia/Jakarta');
 
     $fSupp   = $_GET['nama_supp'] ?? 'ALL';
     $fStatus = $_GET['status'] ?? 'ALL';
+    $fDate   = irTipeTanggal($_GET['date_type'] ?? '');
     $fStart  = !empty($_GET['start_date']) ? date('Y-m-d', strtotime($_GET['start_date'])) : date('Y-01-01');
     $fEnd    = !empty($_GET['end_date'])   ? date('Y-m-d', strtotime($_GET['end_date']))   : date('Y-m-d');
 
@@ -24,11 +26,15 @@ try {
     // supaya filter & kolom Status sama persis dengan List.
     $eff = "COALESCE(ih.status, h.status)";
 
-    $whereH = "WHERE h.kontrabon_date BETWEEN '" . mysqli_real_escape_string($conn2, $fStart) . "' AND '" . mysqli_real_escape_string($conn2, $fEnd) . "'";
+    // Tanggal acuan sama persis dengan layar (dropdown Date Type).
+    $kolTgl = irKolomTanggal($fDate, 'h');
+
+    $whereH = "WHERE $kolTgl BETWEEN '" . mysqli_real_escape_string($conn2, $fStart) . "' AND '" . mysqli_real_escape_string($conn2, $fEnd) . "'";
     if ($fSupp !== 'ALL' && $fSupp !== '')     $whereH .= " AND h.nama_supp = '" . mysqli_real_escape_string($conn2, $fSupp) . "'";
     if ($fStatus !== 'ALL' && $fStatus !== '') $whereH .= " AND $eff = '" . mysqli_real_escape_string($conn2, $fStatus) . "'";
 
-    $qDet = mysqli_query($conn2, "SELECT h.doc_number, h.kontrabon_date, h.no_reff, h.nama_supp, $eff AS eff_status,
+    $qDet = mysqli_query($conn2, "SELECT h.doc_number, h.document_date, h.kontrabon_date, h.no_reff, h.nama_supp, $eff AS eff_status,
+            h.create_user, h.create_date,
             i.no_inv, i.tgl_inv, i.amount,
             f.no_faktur, f.tgl_faktur, f.nama_supplier, f.npwp_supplier, f.dpp fdpp, f.ppn fppn, f.status_faktur,
             b.no_bpb, b.tgl_bpb, b.no_po, b.supplier bsupp, b.dpp bdpp, b.ppn bppn, b.total btotal, b.curr
@@ -40,6 +46,8 @@ try {
         $whereH ORDER BY h.id DESC, i.id, f.id, b.id");
 
     $fd  = function ($d) { return (!empty($d) && $d !== '0000-00-00') ? date('d-M-Y', strtotime($d)) : ''; };
+    // Created Date ikut jamnya, persis seperti yang tampil di layar list.
+    $fdt = function ($d) { return (!empty($d) && strpos((string) $d, '0000-00-00') === false) ? date('d-M-Y H:i', strtotime($d)) : ''; };
     $S   = function ($ws, $range, array $arr) { $ws->getStyle($range)->applyFromArray($arr); };
     $NF  = function ($ws, $range) { $ws->getStyle($range)->getNumberFormat()->setFormatCode('#,##0.00'); };
     $thin = ['borders' => ['allBorders' => ['borderStyle' => Border::BORDER_THIN]]];
@@ -53,9 +61,10 @@ try {
     /* ================= SHEET TUNGGAL: DETAIL ================= */
     $ds = $spreadsheet->getActiveSheet();
     $ds->setTitle('Invoice Received');
-    $dw = ['A' => 22, 'B' => 16, 'C' => 11, 'D' => 28, 'E' => 14, 'F' => 16, 'G' => 13, 'H' => 16,
-           'I' => 20, 'J' => 13, 'K' => 24, 'L' => 20, 'M' => 15, 'N' => 14, 'O' => 18, 'P' => 12,
-           'Q' => 20, 'R' => 26, 'S' => 15, 'T' => 14, 'U' => 16, 'V' => 7];
+    $dw = ['A' => 22, 'B' => 18, 'C' => 18, 'D' => 11, 'E' => 28, 'F' => 14, 'G' => 16, 'H' => 13,
+           'I' => 16, 'J' => 20, 'K' => 13, 'L' => 24, 'M' => 20, 'N' => 15, 'O' => 14, 'P' => 18,
+           'Q' => 12, 'R' => 20, 'S' => 26, 'T' => 15, 'U' => 14, 'V' => 16, 'W' => 7,
+           'X' => 14, 'Y' => 18];
     foreach ($dw as $c => $w) $ds->getColumnDimension($c)->setWidth($w);
 
     // Judul rata KIRI, TANPA merge (meniru format export Bank Out).
@@ -63,62 +72,72 @@ try {
     $S($ds, 'A1', ['font' => ['bold' => true, 'size' => 14]] + $LEFT);
     $ds->setCellValue('A2', 'PERIODE ' . date('d F Y', strtotime($fStart)) . ' - ' . date('d F Y', strtotime($fEnd)));
     $S($ds, 'A2', ['font' => ['bold' => true, 'size' => 11]] + $LEFT);
+    $opsiTgl = irTipeTanggalOpsi();
     $ds->setCellValue('A3', 'Supplier: ' . ($fSupp === 'ALL' || $fSupp === '' ? 'ALL' : $fSupp)
-        . '     Status: ' . ($fStatus === 'ALL' || $fStatus === '' ? 'ALL' : $fStatus));
+        . '     Status: ' . ($fStatus === 'ALL' || $fStatus === '' ? 'ALL' : $fStatus)
+        . '     Date Type: ' . $opsiTgl[$fDate]);
     $S($ds, 'A3', ['font' => ['italic' => true, 'size' => 10]] + $LEFT);
 
     // Header kolom: 1 baris saja (tanpa baris grup) - tebal + garis, tanpa latar.
     $hh = 5;
-    $cols = ['Document Number', 'Invoice Received Date', 'No Reff', 'Supplier', 'Status',
+    $cols = ['Document Number', 'Actual Receive Date', 'Invoice Received Date', 'No Reff', 'Supplier', 'Status',
              'No Invoice', 'Invoice Date', 'Invoice Amount',
              'No Faktur', 'Tgl Faktur', 'Faktur Supplier', 'NPWP Supplier', 'DPP', 'PPN',
-             'No BPB', 'Tgl BPB', 'No PO', 'BPB Supplier', 'DPP', 'PPN', 'Total', 'Curr'];
+             'No BPB', 'Tgl BPB', 'No PO', 'BPB Supplier', 'DPP', 'PPN', 'Total', 'Curr',
+             'Created By', 'Created Date'];
     $c = 'A'; foreach ($cols as $t) { $ds->setCellValue($c . $hh, $t); $c++; }
-    $S($ds, "A$hh:V$hh", ['font' => ['bold' => true], 'alignment' => $CEN['alignment'] + ['wrapText' => false]] + $thin);
+    $S($ds, "A$hh:Y$hh", ['font' => ['bold' => true], 'alignment' => $CEN['alignment'] + ['wrapText' => false]] + $thin);
     $ds->getRowDimension($hh)->setRowHeight(18);
 
     $r = $hh + 1;
     while ($row = mysqli_fetch_assoc($qDet)) {
         $invOk = $row['no_inv'] !== null; $fakOk = $row['no_faktur'] !== null; $bpbOk = $row['no_bpb'] !== null;
         $ds->setCellValue("A$r", $row['doc_number']);
-        $ds->setCellValue("B$r", $fd($row['kontrabon_date']));
-        $ds->setCellValue("C$r", $row['no_reff']);
-        $ds->setCellValue("D$r", $row['nama_supp']);
-        $ds->setCellValue("E$r", $row['eff_status']);
+        // Dua tanggal kepala dokumen, urutannya sama dgn di layar:
+        // tanggal dokumen benar-benar diterima, lalu tanggal invoice diterima.
+        $ds->setCellValue("B$r", $fd($row['document_date']));
+        $ds->setCellValue("C$r", $fd($row['kontrabon_date']));
+        $ds->setCellValue("D$r", $row['no_reff']);
+        $ds->setCellValue("E$r", $row['nama_supp']);
+        $ds->setCellValue("F$r", $row['eff_status']);
         if ($invOk) {
-            $ds->setCellValue("F$r", $row['no_inv']);
-            $ds->setCellValue("G$r", $fd($row['tgl_inv']));
-            $ds->setCellValue("H$r", (float) $row['amount']);
+            $ds->setCellValue("G$r", $row['no_inv']);
+            $ds->setCellValue("H$r", $fd($row['tgl_inv']));
+            $ds->setCellValue("I$r", (float) $row['amount']);
         }
         if ($fakOk) {
-            $ds->setCellValue("I$r", $row['no_faktur']);
-            $ds->setCellValue("J$r", $fd($row['tgl_faktur']));
-            $ds->setCellValue("K$r", $row['nama_supplier']);
-            $ds->setCellValue("L$r", $row['npwp_supplier']);
-            $ds->setCellValue("M$r", (float) $row['fdpp']);
-            $ds->setCellValue("N$r", (float) $row['fppn']);
+            $ds->setCellValue("J$r", $row['no_faktur']);
+            $ds->setCellValue("K$r", $fd($row['tgl_faktur']));
+            $ds->setCellValue("L$r", $row['nama_supplier']);
+            $ds->setCellValue("M$r", $row['npwp_supplier']);
+            $ds->setCellValue("N$r", (float) $row['fdpp']);
+            $ds->setCellValue("O$r", (float) $row['fppn']);
         }
         if ($bpbOk) {
-            $ds->setCellValue("O$r", $row['no_bpb']);
-            $ds->setCellValue("P$r", $fd($row['tgl_bpb']));
-            $ds->setCellValue("Q$r", $row['no_po']);
-            $ds->setCellValue("R$r", $row['bsupp']);
-            $ds->setCellValue("S$r", (float) $row['bdpp']);
-            $ds->setCellValue("T$r", (float) $row['bppn']);
-            $ds->setCellValue("U$r", (float) $row['btotal']);
-            $ds->setCellValue("V$r", $row['curr']);
+            $ds->setCellValue("P$r", $row['no_bpb']);
+            $ds->setCellValue("Q$r", $fd($row['tgl_bpb']));
+            $ds->setCellValue("R$r", $row['no_po']);
+            $ds->setCellValue("S$r", $row['bsupp']);
+            $ds->setCellValue("T$r", (float) $row['bdpp']);
+            $ds->setCellValue("U$r", (float) $row['bppn']);
+            $ds->setCellValue("V$r", (float) $row['btotal']);
+            $ds->setCellValue("W$r", $row['curr']);
         }
+        // Pembuat dokumen ditaruh PALING KANAN (diminta pemakai 29 Des 2026):
+        // keterangan tambahan, bukan isi dokumennya.
+        $ds->setCellValue("X$r", $row['create_user']);
+        $ds->setCellValue("Y$r", $fdt($row['create_date']));
         $r++;
     }
     $dlast = $r - 1;
     if ($dlast >= $hh + 1) {
-        $S($ds, "A" . ($hh + 1) . ":V$dlast", ['alignment' => ['vertical' => Alignment::VERTICAL_CENTER]] + $thin);
-        // center: C(No Reff), E(Status), G(Inv Date), J(Tgl Faktur), P(Tgl BPB), V(Curr)
-        foreach (['C', 'E', 'G', 'J', 'P', 'V'] as $cc) $S($ds, "{$cc}" . ($hh + 1) . ":{$cc}$dlast", $CEN);
-        // number + right: H, M, N, S, T, U
-        foreach (['H', 'M', 'N', 'S', 'T', 'U'] as $cc) { $NF($ds, "{$cc}" . ($hh + 1) . ":{$cc}$dlast"); $S($ds, "{$cc}" . ($hh + 1) . ":{$cc}$dlast", $RIGHT); }
+        $S($ds, "A" . ($hh + 1) . ":Y$dlast", ['alignment' => ['vertical' => Alignment::VERTICAL_CENTER]] + $thin);
+        // center: D(No Reff), F(Status), H(Inv Date), K(Tgl Faktur), Q(Tgl BPB), W(Curr), Y(Created Date)
+        foreach (['D', 'F', 'H', 'K', 'Q', 'W', 'Y'] as $cc) $S($ds, "{$cc}" . ($hh + 1) . ":{$cc}$dlast", $CEN);
+        // number + right: I, N, O, T, U, V
+        foreach (['I', 'N', 'O', 'T', 'U', 'V'] as $cc) { $NF($ds, "{$cc}" . ($hh + 1) . ":{$cc}$dlast"); $S($ds, "{$cc}" . ($hh + 1) . ":{$cc}$dlast", $RIGHT); }
     } else {
-        $ds->mergeCells("A$r:V$r"); $ds->setCellValue("A$r", 'No data for the selected filter.'); $S($ds, "A$r:V$r", $CEN + $thin);
+        $ds->mergeCells("A$r:Y$r"); $ds->setCellValue("A$r", 'No data for the selected filter.'); $S($ds, "A$r:Y$r", $CEN + $thin);
     }
     $ds->freezePane('A' . ($hh + 1));
 
