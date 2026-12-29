@@ -62,7 +62,7 @@ include_once 'or_jasa.php';
             <th colspan="3" style="text-align: center;vertical-align: middle;">Addition</th>
             <th colspan="3" style="text-align: center;vertical-align: middle;">Addition Return</th>
             <th colspan="5" style="text-align: center;vertical-align: middle;">Deduction Return</th>
-            <th colspan="3" style="text-align: center;vertical-align: middle;">Deduction (ALK)</th>
+            <th colspan="5" style="text-align: center;vertical-align: middle;">Deduction (ALK)</th>
             <th colspan="3" style="text-align: center;vertical-align: middle;">Deduction (GM)</th>
             <th colspan="3" style="text-align: center;vertical-align: middle;">Forex Gain / (Loss)</th>
             <th colspan="3" style="text-align: center;vertical-align: middle;">Ending Balance</th>
@@ -74,7 +74,9 @@ include_once 'or_jasa.php';
                  . '<th style="text-align: center;">Eqv IDR</th>';
             $subRI = '<th style="text-align: center;">Doc No</th>'
                    . '<th style="text-align: center;">Date</th>' . $sub;
-            echo str_repeat($sub, 3) . $subRI . str_repeat($sub, 4);
+            /* Deduction (ALK) ikut 5 kolom (Doc No, Date, Currency, Amount OCY,
+               Eqv IDR) - sama dgn layarnya. Lihat other_receivable_report.php. */
+            echo str_repeat($sub, 3) . $subRI . $subRI . str_repeat($sub, 3);
             ?>
         </tr>
         <?php 
@@ -209,7 +211,7 @@ include_once 'or_jasa.php';
                    sudah lengkap sebelum periode. */
                 $eSaldoAwal = "COALESCE(saldo_awal,0) - IF($eROAwal, $eRO, 0) - IF($eTutupAwal, $eSelisih, 0)";
 
-                $sql = mysqli_query($conn2,"SELECT pono, bpbno_int, bpbdate, supplier, buyer,no_req, tgl_req, no_dn, tgl_dn, curr, COALESCE(nilai_asli,0) nilai_asli, COALESCE(rate_doc,1) rate_doc, IF($eRetur, COALESCE(ro.asli,0), 0) nilai_asli_ro, IF($eRetur, COALESCE(ro.rate_ro,0), 0) rate_ro, IF($eRetur, COALESCE(ro.no_ro,'-'), '-') no_ro, IF($eRetur, COALESCE(ro.tgl_ro,'-'), '-') tgl_ro, round($eSaldoAwal - COALESCE(ded_alk_bfr,0) - COALESCE(tot_gm_before,0),2) saldo_awal, IF($eRetur, 0, COALESCE(tambah,0)) tambah, IF($eROIni, -$eRO, 0) tambah_retur, IF($eReturIni, COALESCE(tambah,0), 0) ded_retur, COALESCE(ded_alk,0) ded_alk, COALESCE(tot_gm,0) ded_gm, round(COALESCE(ded_fgl,0) + IF($eTutupIni, $eSelisih, 0),2) ded_fgl, round($eSaldoAwal - COALESCE(ded_alk_bfr,0)  - COALESCE(tot_gm_before,0) - COALESCE(tot_gm,0) + IF($eRetur, 0, COALESCE(tambah,0)) + IF($eROIni, -$eRO, 0) + IF($eReturIni, COALESCE(tambah,0), 0) - (COALESCE(ded_alk,0) + COALESCE(ded_fgl,0) + IF($eTutupIni, $eSelisih, 0)),2) saldo_akhir, IF($eROAwal AND NOT $eReturAwal, 1, 0) ro_lalu, IF($eRoSaja, 1, 0) ri_belum from (select a.pono, a.bpbno_int, a.bpbdate, b.supplier, buyer, curr, round(if(a.curr = 'IDR', (sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100))), (round(sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100)),4) * rate)),2) saldo_awal, 0 tambah, round(sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100)),4) nilai_asli, MAX(a.bppbno) bppbno, MAX(rt.rate) rate_doc, 'BPB' jenis from bpb a 
+                $sql = mysqli_query($conn2,"SELECT pono, bpbno_int, bpbdate, supplier, buyer,no_req, tgl_req, no_dn, tgl_dn, curr, COALESCE(nilai_asli,0) nilai_asli, COALESCE(rate_doc,1) rate_doc, IF($eRetur, COALESCE(ro.asli,0), 0) nilai_asli_ro, IF($eRetur, COALESCE(ro.rate_ro,0), 0) rate_ro, IF($eRetur, COALESCE(ro.no_ro,'-'), '-') no_ro, IF($eRetur, COALESCE(ro.tgl_ro,'-'), '-') tgl_ro, round($eSaldoAwal - COALESCE(ded_alk_bfr,0) - COALESCE(tot_gm_before,0),2) saldo_awal, IF($eRetur, 0, COALESCE(tambah,0)) tambah, IF($eROIni, -$eRO, 0) tambah_retur, IF($eReturIni, COALESCE(tambah,0), 0) ded_retur, COALESCE(ded_alk,0) ded_alk, alk_doc, alk_date, COALESCE(tot_gm,0) ded_gm, round(COALESCE(ded_fgl,0) + IF($eTutupIni, $eSelisih, 0),2) ded_fgl, round($eSaldoAwal - COALESCE(ded_alk_bfr,0)  - COALESCE(tot_gm_before,0) - COALESCE(tot_gm,0) + IF($eRetur, 0, COALESCE(tambah,0)) + IF($eROIni, -$eRO, 0) + IF($eReturIni, COALESCE(tambah,0), 0) - (COALESCE(ded_alk,0) + COALESCE(ded_fgl,0) + IF($eTutupIni, $eSelisih, 0)),2) saldo_akhir, IF($eROAwal AND NOT $eReturAwal, 1, 0) ro_lalu, IF($eRoSaja, 1, 0) ri_belum from (select a.pono, a.bpbno_int, a.bpbdate, b.supplier, buyer, curr, round(if(a.curr = 'IDR', (sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100))), (round(sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100)),4) * rate)),2) saldo_awal, 0 tambah, round(sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100)),4) nilai_asli, MAX(a.bppbno) bppbno, MAX(rt.rate) rate_doc, 'BPB' jenis from bpb a 
                     inner join mastersupplier b on b.id_supplier = a.id_supplier 
                     left join (select id_jo,kpno,styleno, b.supplier buyer from act_costing ac inner join so on ac.id=so.id_cost 
                         inner join jo_det jod on so.id=jod.id_so inner join mastersupplier b on b.id_supplier = ac.id_buyer  group by id_jo) c on c. id_jo = a.id_jo 
@@ -237,7 +239,7 @@ include_once 'or_jasa.php';
                     where phd.tipe_com = 'Buyer' and x.cancel = 'N' and x.bppbno_int LIKE '%/RO/%' and x.bppbdate >= '2026-10-01' and x.bppbdate <= '$end_date' and ri.bppbno is null
                     GROUP BY x.bppbno) a 
                 LEFT JOIN
-                (select no_bpb,curr_alk,curr_bpb,sum(if(curr_alk = curr_bpb,total_alk,total_alk2)) ded_alk, sum(COALESCE(fgl_fix, if(curr_alk = 'IDR' and curr_bpb = 'IDR',0,(tot_dn - total_alk2)))) ded_fgl from (select no_bpb, curr_alk, curr_bpb, total_alk,total_alk2,tot_dn,fgl_fix from (SELECT DISTINCT g.no_alk,g.tgl_alk, c.nm_memo no_bpb, g.curr curr_alk, h.curr curr_bpb, g.rate, IF(h.curr != 'IDR',(c.value * rate),value) tot_dn,c.amount amount_dn,(c.amount * g.rate) total_alk2,if(f.amount > c.amount,IF(e.from_curr = 'USD',(c.value * rate),c.value),(f.amount * rate)) total_alk, f.amount amount, IF(c.nm_memo IN ($OR_FX_BPB), ROUND(IF(f.amount > c.amount, c.amount, f.amount) * (COALESCE((select mr.rate from masterrate mr where mr.v_codecurr = 'PAJAK' and mr.curr = h.curr and mr.tanggal = h.bpbdate limit 1), g.rate) - g.rate), 2), NULL) fgl_fix from (select id,no_dn,SUM(value) value, SUM(amount) amount,nm_memo from tbl_debitnote_det where nm_memo != '' and id_memo_det = '' GROUP BY no_dn,nm_memo) c INNER JOIN tbl_debitnote_h e on e.no_dn = c.no_dn INNER JOIN (select * from tbl_alokasi_detail where coa in (" . orCoaBpbSql() . ")) f on f.no_ref = e.no_dn INNER JOIN tbl_alokasi g on g.no_alk = f.no_alk INNER JOIN (select bpbno_int,curr,min(bpbdate) bpbdate from bpb a inner join po_header b on b.pono = a.pono INNER JOIN po_header_draft c on c.id = b.id_draft where c.tipe_com = 'Buyer' and bpbdate >= '2024-10-01' GROUP BY bpbno_int) h on h.bpbno_int = c.nm_memo where g.tgl_alk BETWEEN '$start_date' and '$end_date' and g.status != 'Cancel' and c.nm_memo is not null  order by c.nm_memo asc) a) a GROUP BY no_bpb) b on b.no_bpb = a.bpbno_int
+                (select no_bpb,curr_alk,curr_bpb,GROUP_CONCAT(DISTINCT no_alk ORDER BY no_alk SEPARATOR ', ') alk_doc, MIN(tgl_alk) alk_date, sum(if(curr_alk = curr_bpb,total_alk,total_alk2)) ded_alk, sum(COALESCE(fgl_fix, if(curr_alk = 'IDR' and curr_bpb = 'IDR',0,(tot_dn - total_alk2)))) ded_fgl from (select no_bpb, curr_alk, curr_bpb, no_alk, tgl_alk, total_alk,total_alk2,tot_dn,fgl_fix from (SELECT DISTINCT g.no_alk,g.tgl_alk, c.nm_memo no_bpb, g.curr curr_alk, h.curr curr_bpb, g.rate, IF(h.curr != 'IDR',(c.value * rate),value) tot_dn,c.amount amount_dn,(c.amount * g.rate) total_alk2,if(f.amount > c.amount,IF(e.from_curr = 'USD',(c.value * rate),c.value),(f.amount * rate)) total_alk, f.amount amount, IF(c.nm_memo IN ($OR_FX_BPB), ROUND(IF(f.amount > c.amount, c.amount, f.amount) * (COALESCE((select mr.rate from masterrate mr where mr.v_codecurr = 'PAJAK' and mr.curr = h.curr and mr.tanggal = h.bpbdate limit 1), g.rate) - g.rate), 2), NULL) fgl_fix from (select id,no_dn,SUM(value) value, SUM(amount) amount,nm_memo from tbl_debitnote_det where nm_memo != '' and id_memo_det = '' GROUP BY no_dn,nm_memo) c INNER JOIN tbl_debitnote_h e on e.no_dn = c.no_dn INNER JOIN (select * from tbl_alokasi_detail where coa in (" . orCoaBpbSql() . ")) f on f.no_ref = e.no_dn INNER JOIN tbl_alokasi g on g.no_alk = f.no_alk INNER JOIN (select bpbno_int,curr,min(bpbdate) bpbdate from bpb a inner join po_header b on b.pono = a.pono INNER JOIN po_header_draft c on c.id = b.id_draft where c.tipe_com = 'Buyer' and bpbdate >= '2024-10-01' GROUP BY bpbno_int) h on h.bpbno_int = c.nm_memo where g.tgl_alk BETWEEN '$start_date' and '$end_date' and g.status != 'Cancel' and c.nm_memo is not null  order by c.nm_memo asc) a) a GROUP BY no_bpb) b on b.no_bpb = a.bpbno_int
                 LEFT JOIN
                 (select no_bpb no_bpb_bfr, (ded_alk + ded_fgl) ded_alk_bfr from (select no_bpb,curr_alk,curr_bpb,sum(if(curr_alk = curr_bpb,total_alk,total_alk2)) ded_alk, sum(COALESCE(fgl_fix, if(curr_alk = 'IDR' and curr_bpb = 'IDR',0,(tot_dn - total_alk2)))) ded_fgl from (select no_bpb, curr_alk, curr_bpb, total_alk,total_alk2,tot_dn,fgl_fix from (SELECT DISTINCT g.no_alk,g.tgl_alk, c.nm_memo no_bpb, g.curr curr_alk, h.curr curr_bpb, g.rate, IF(h.curr != 'IDR',(c.value * rate),value) tot_dn,c.amount amount_dn,(c.amount * g.rate) total_alk2,if(f.amount > c.amount,IF(e.from_curr = 'USD',(c.value * rate),c.value),(f.amount * rate)) total_alk, f.amount amount, IF(c.nm_memo IN ($OR_FX_BPB), ROUND(IF(f.amount > c.amount, c.amount, f.amount) * (COALESCE((select mr.rate from masterrate mr where mr.v_codecurr = 'PAJAK' and mr.curr = h.curr and mr.tanggal = h.bpbdate limit 1), g.rate) - g.rate), 2), NULL) fgl_fix from (select id,no_dn,SUM(value) value, SUM(amount) amount,nm_memo from tbl_debitnote_det where nm_memo != '' and id_memo_det = '' GROUP BY no_dn,nm_memo) c INNER JOIN tbl_debitnote_h e on e.no_dn = c.no_dn INNER JOIN (select * from tbl_alokasi_detail where coa in (" . orCoaBpbSql() . ")) f on f.no_ref = e.no_dn INNER JOIN tbl_alokasi g on g.no_alk = f.no_alk INNER JOIN (select bpbno_int,curr,min(bpbdate) bpbdate from bpb a inner join po_header b on b.pono = a.pono INNER JOIN po_header_draft c on c.id = b.id_draft where c.tipe_com = 'Buyer' and bpbdate >= '2024-10-01' GROUP BY bpbno_int) h on h.bpbno_int = c.nm_memo where g.tgl_alk < '$start_date' and g.status != 'Cancel' and c.nm_memo is not null  order by c.nm_memo asc) a) a GROUP BY no_bpb) a) c on c.no_bpb_bfr = a.bpbno_int
                 LEFT JOIN
@@ -303,6 +305,11 @@ while($row2 = mysqli_fetch_array($sql)){
     $saldo_awal = isset($row2['saldo_awal']) ? $row2['saldo_awal'] : 0;
     $tambah = isset($row2['tambah']) ? $row2['tambah'] : 0;
     $ded_alk = isset($row2['ded_alk']) ? $row2['ded_alk'] : 0;
+    /* Dua kolom baru grup Deduction (ALK) - nomor & tanggal alokasinya. Di
+       berkas ekspor nomornya teks biasa, tidak jadi tautan. */
+    $alk_doc  = (isset($row2['alk_doc'])  && $row2['alk_doc']  !== null && $row2['alk_doc']  !== '') ? $row2['alk_doc']  : '-';
+    $alk_date = (isset($row2['alk_date']) && $row2['alk_date'] !== null && $row2['alk_date'] !== '') ? $row2['alk_date'] : '-';
+    if ($ded_alk == 0) { $alk_doc = '-'; $alk_date = '-'; }
     $ded_gm = isset($row2['ded_gm']) ? $row2['ded_gm'] : 0;
     $ded_fgl = isset($row2['ded_fgl']) ? $row2['ded_fgl'] : 0;
     $saldo_akhir = isset($row2['saldo_akhir']) ? $row2['saldo_akhir'] : 0;
@@ -401,6 +408,8 @@ while($row2 = mysqli_fetch_array($sql)){
         . '<td style="text-align:left;">'.$no_ri_tampil.'</td>'
         . '<td>'.($tgl_ri_tampil == '-' ? '-' : date("d-M-Y", strtotime($tgl_ri_tampil))).'</td>'
         . orGrup($cr, $dedret_ocy, $ded_retur)
+        . '<td style="text-align:left;">'.$alk_doc.'</td>'
+        . '<td>'.($alk_date == '-' ? '-' : date("d-M-Y", strtotime($alk_date))).'</td>'
         . orGrup($cr, $alk_ocy, $ded_alk)
         . orGrup($cr, $gm_ocy, $ded_gm)
         . orGrup('IDR', $ded_fgl, $ded_fgl)
@@ -424,7 +433,9 @@ if ($jasa) {
         $ttl_for += $bj['fgl_idr'];
         $ttl_end += $bj['end_idr'];
         $no++;
-        echo orJasaBarisHtml($bj, $no);
+        /* $link = false: nomor ALK ditulis sbg teks biasa, tautan HTML tidak
+           ada gunanya di Excel. Lihat orJasaGrupAlk() di or_jasa.php. */
+        echo orJasaBarisHtml($bj, $no, false);
     }
 }
 

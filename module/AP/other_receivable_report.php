@@ -23,6 +23,53 @@
       text-align: left;
       vertical-align: middle;
   }
+
+  /* ---- Modal Allocation Journal: SENGAJA dilepaskan dari tiga aturan di atas.
+     Aturan itu cara memusatkan modal gaya lama (inline-table + :before setinggi
+     layar) dan hanya cocok untuk modal kecil 700px. Dipakai untuk tabel jurnal
+     yang lebar & tinggi, dialognya ikut MELAR mengikuti lebar tabel (sifat
+     inline-table: width cuma usulan) dan tingginya melewati layar, lalu karena
+     .modal-backdrop di css/4.1.1/main.css dipaksa z-index -1, latar gelapnya
+     tidak kelihatan - hasilnya persis seperti blok halaman biasa, bukan modal.
+     Diperbaiki 29 Des 2026 setelah pemakai melapor "kenapa harus scroll". ---- */
+  #modalAlk { text-align: left; padding: 0 !important; }
+  #modalAlk:before { display: none; }
+  #modalAlk .modal-dialog {
+      display: block;
+      width: auto;
+      max-width: calc(100vw - 40px);
+      margin: 20px auto;
+      vertical-align: baseline;
+  }
+  #modalAlk .modal-content {
+      max-height: calc(100vh - 40px);
+      display: flex;
+      flex-direction: column;
+      border-radius: 12px;
+      box-shadow: 0 28px 70px -18px rgba(11, 29, 74, .65);
+  }
+  #modalAlk .modal-body { overflow: hidden; padding: 14px 16px; flex: 1 1 auto; min-height: 0; }
+  #modalAlk .modal-footer { padding: 8px 16px; }
+
+  /* Latar gelapnya dikembalikan HANYA selagi modal ini terbuka - kelas
+     alk-open dipasang/dilepas dari JS. Modal upload di halaman ini tidak
+     ikut berubah. */
+  body.alk-open .modal-backdrop { z-index: 1040 !important; opacity: .5 !important; }
+
+  /* isi modal */
+  .alk-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; font-size: 12px; }
+  .alk-chip { background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 999px;
+              padding: 3px 11px; color: #334155; }
+  .alk-chip b { color: #0f172a; }
+  .alk-chip.is-sorot { background: #fff7cc; border-color: #f2d98a; }
+  .alk-chip.is-ok { background: #dcfce7; border-color: #a7f3c9; }
+  .alk-chip.is-bad { background: #fee2e2; border-color: #fca5a5; }
+  .alk-scroll { overflow: auto; max-height: calc(100vh - 230px); border: 1px solid #e2e8f0; border-radius: 8px; }
+  .alk-scroll table { margin: 0; font-size: 11px; white-space: nowrap; }
+  .alk-scroll thead th { position: sticky; top: 0; z-index: 2;
+      background: #1e3a5f !important; color: #fff !important; border-color: #1e3a5f !important; }
+  .alk-scroll tbody tr.is-sorot > td { background: #fff7cc !important; font-weight: 600; }
+  .alk-scroll tfoot th { position: sticky; bottom: 0; background: #e2e8f0; font-weight: 700; }
 </style>
 <!-- MAIN -->
 <div class="col p-4">
@@ -217,6 +264,10 @@ if (orCoaBpbAdalah($coa_number)) {
 #mytable2.or-tbl thead tr:first-child th:nth-child(2),
 #mytable2.or-tbl tbody td:nth-child(2) { box-shadow: 4px 0 8px -5px rgba(15,23,42,.35); }
 
+/* Doc No alokasi di grup Deduction (ALK) - tautan ke modal jurnalnya. */
+#mytable2 tbody a.or-alk { color:#2563eb; font-weight:600; text-decoration:none; }
+#mytable2 tbody a.or-alk:hover { text-decoration:underline; }
+
 /* ---- baris Total ---- */
 #mytable2.or-tbl tfoot th {
     background:#eef2f7; border-top:2px solid #1E3A8A !important; border-right:1px solid #cbd5e1;
@@ -232,10 +283,10 @@ if (orCoaBpbAdalah($coa_number)) {
 #mytable2.or-tbl-grp tfoot th:nth-child(n+5):nth-child(-n+7)   { background:#d7f5e4; } /* Addition */
 #mytable2.or-tbl-grp tfoot th:nth-child(n+8):nth-child(-n+10)  { background:#fdf0cf; } /* Addition Return */
 #mytable2.or-tbl-grp tfoot th:nth-child(n+11):nth-child(-n+15) { background:#fce7f3; } /* Deduction Return */
-#mytable2.or-tbl-grp tfoot th:nth-child(n+16):nth-child(-n+18) { background:#fde2e2; } /* Deduction (ALK) */
-#mytable2.or-tbl-grp tfoot th:nth-child(n+19):nth-child(-n+21) { background:#dfe5fb; } /* Deduction (GM) */
-#mytable2.or-tbl-grp tfoot th:nth-child(n+22):nth-child(-n+24) { background:#ede9fe; } /* Forex */
-#mytable2.or-tbl-grp tfoot th:nth-child(n+25):nth-child(-n+27) { background:#d8eefc; } /* Ending */
+#mytable2.or-tbl-grp tfoot th:nth-child(n+16):nth-child(-n+20) { background:#fde2e2; } /* Deduction (ALK) - 5 kolom sejak 29 Des 2026 */
+#mytable2.or-tbl-grp tfoot th:nth-child(n+21):nth-child(-n+23) { background:#dfe5fb; } /* Deduction (GM) */
+#mytable2.or-tbl-grp tfoot th:nth-child(n+24):nth-child(-n+26) { background:#ede9fe; } /* Forex */
+#mytable2.or-tbl-grp tfoot th:nth-child(n+27):nth-child(-n+29) { background:#d8eefc; } /* Ending */
 
 #mytable2.or-tbl-04 tfoot th:nth-child(2) { background:#e2e8f0; }
 #mytable2.or-tbl-04 tfoot th:nth-child(3) { background:#d7f5e4; }
@@ -261,23 +312,23 @@ if (orCoaBpbAdalah($coa_number)) {
 #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+14):nth-child(-n+16) { background:#ecfdf3; } /* Addition */
 #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+17):nth-child(-n+19) { background:#fffbeb; } /* Addition Return */
 #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+20):nth-child(-n+24) { background:#fdf2f8; } /* Deduction Return */
-#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+25):nth-child(-n+27) { background:#fef2f2; } /* Deduction (ALK) */
-#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+28):nth-child(-n+30) { background:#eef2ff; } /* Deduction (GM) */
-#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+31):nth-child(-n+33) { background:#f5f3ff; } /* Forex */
-#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+34):nth-child(-n+36) { background:#f0f9ff; } /* Ending */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+25):nth-child(-n+29) { background:#fef2f2; } /* Deduction (ALK) - 5 kolom */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+30):nth-child(-n+32) { background:#eef2ff; } /* Deduction (GM) */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+33):nth-child(-n+35) { background:#f5f3ff; } /* Forex */
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(n+36):nth-child(-n+38) { background:#f0f9ff; } /* Ending */
 
 /* kolom Currency - isinya berulang, dikalemkan */
 #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(11), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(14),
 #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(17), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(22),
-#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(25), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(28),
-#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(31), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(34)
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(27), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(30),
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(33), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(36)
     { color:#64748b; font-size:11.5px; font-weight:600; }
 
 /* kolom Eqv IDR - angka utama, ditebalkan & diberi garis pemisah grup */
 #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(13), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(16),
 #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(19), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(24),
-#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(27), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(30),
-#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(33), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(36)
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(29), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(32),
+#mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(35), #mytable2.or-tbl-grp:not(.or-tbl-ssn) tbody td:nth-child(38)
     { font-weight:700; color:#0f172a; border-right:1px solid #aebbcd !important; }
 
 /* ---------------- 1.34.71 jasa: sama, digeser satu kolom ----------------
@@ -302,23 +353,23 @@ if (orCoaBpbAdalah($coa_number)) {
 #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+15):nth-child(-n+17) { background:#ecfdf3; } /* Addition */
 #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+18):nth-child(-n+20) { background:#fffbeb; } /* Addition Return */
 #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+21):nth-child(-n+25) { background:#fdf2f8; } /* Deduction Return */
-#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+26):nth-child(-n+28) { background:#fef2f2; } /* Deduction (ALK) */
-#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+29):nth-child(-n+31) { background:#eef2ff; } /* Deduction (GM) */
-#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+32):nth-child(-n+34) { background:#f5f3ff; } /* Forex */
-#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+35):nth-child(-n+37) { background:#f0f9ff; } /* Ending */
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+26):nth-child(-n+30) { background:#fef2f2; } /* Deduction (ALK) - 5 kolom */
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+31):nth-child(-n+33) { background:#eef2ff; } /* Deduction (GM) */
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+34):nth-child(-n+36) { background:#f5f3ff; } /* Forex */
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(n+37):nth-child(-n+39) { background:#f0f9ff; } /* Ending */
 
 /* kolom Currency - isinya berulang, dikalemkan */
 #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(12), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(15),
 #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(18), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(23),
-#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(26), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(29),
-#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(32), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(35)
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(28), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(31),
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(34), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(37)
     { color:#64748b; font-size:11.5px; font-weight:600; }
 
 /* kolom Eqv IDR - angka utama, ditebalkan & diberi garis pemisah grup */
 #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(14), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(17),
 #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(20), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(25),
-#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(28), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(31),
-#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(34), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(37)
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(30), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(33),
+#mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(36), #mytable2.or-tbl-grp.or-tbl-ssn tbody td:nth-child(39)
     { font-weight:700; color:#0f172a; border-right:1px solid #aebbcd !important; }
 
 /* ---------------- COA lain: 13 kolom biasa ---------------- */
@@ -442,7 +493,7 @@ $OR_FX_BPB = "'" . implode("','", $OR_FX_ARR) . "'";
                                 <th colspan="3" style="text-align:center;vertical-align:middle;">Addition</th>
                                 <th colspan="3" style="text-align:center;vertical-align:middle;">Addition Return</th>
                                 <th colspan="5" style="text-align:center;vertical-align:middle;">Deduction Return</th>
-                                <th colspan="3" style="text-align:center;vertical-align:middle;">Deduction (ALK)</th>
+                                <th colspan="5" style="text-align:center;vertical-align:middle;">Deduction (ALK)</th>
                                 <th colspan="3" style="text-align:center;vertical-align:middle;">Deduction (GM)</th>
                                 <th colspan="3" style="text-align:center;vertical-align:middle;">Forex Gain / (Loss)</th>
                                 <th colspan="3" style="text-align:center;vertical-align:middle;">Ending Balance</th>';
@@ -459,7 +510,11 @@ $OR_FX_BPB = "'" . implode("','", $OR_FX_ARR) . "'";
                                    baris ini (permintaan pemakai 13 Nov 2026). */
                                 $subRI = '<th style="text-align:center;">Doc No</th>'
                                        . '<th style="text-align:center;">Date</th>' . $sub;
-                                $baris_kepala2 = str_repeat($sub, 3) . $subRI . str_repeat($sub, 4);
+                                /* Deduction (ALK) ikut memakai bentuk 5 kolom (Doc No, Date, Currency,
+                                   Amount OCY, Eqv IDR) seperti Deduction Return - diminta
+                                   pemakai 29 Des 2026, contohnya menu PPN Masukan. Doc No-nya
+                                   nomor ALK dan bisa diklik untuk melihat jurnal alokasinya. */
+                                $baris_kepala2 = str_repeat($sub, 3) . $subRI . $subRI . str_repeat($sub, 3);
                             }else{
                                 echo '<th style="text-align: center;vertical-align: middle;width: 9%;">No Memo</th>
                                 <th style="text-align: center;vertical-align: middle;width: 8%;">Memo Date</th>
@@ -607,7 +662,7 @@ $OR_FX_BPB = "'" . implode("','", $OR_FX_ARR) . "'";
                    sudah lengkap sebelum periode. */
                 $eSaldoAwal = "COALESCE(saldo_awal,0) - IF($eROAwal, $eRO, 0) - IF($eTutupAwal, $eSelisih, 0)";
 
-                $sql = mysqli_query($conn2,"SELECT pono, bpbno_int, bpbdate, supplier, buyer,no_req, tgl_req, no_dn, tgl_dn, curr, COALESCE(nilai_asli,0) nilai_asli, COALESCE(rate_doc,1) rate_doc, IF($eRetur, COALESCE(ro.asli,0), 0) nilai_asli_ro, IF($eRetur, COALESCE(ro.rate_ro,0), 0) rate_ro, IF($eRetur, COALESCE(ro.no_ro,'-'), '-') no_ro, IF($eRetur, COALESCE(ro.tgl_ro,'-'), '-') tgl_ro, round($eSaldoAwal - COALESCE(ded_alk_bfr,0) - COALESCE(tot_gm_before,0),2) saldo_awal, IF($eRetur, 0, COALESCE(tambah,0)) tambah, IF($eROIni, -$eRO, 0) tambah_retur, IF($eReturIni, COALESCE(tambah,0), 0) ded_retur, COALESCE(ded_alk,0) ded_alk, COALESCE(tot_gm,0) ded_gm, round(COALESCE(ded_fgl,0) + IF($eTutupIni, $eSelisih, 0),2) ded_fgl, round($eSaldoAwal - COALESCE(ded_alk_bfr,0)  - COALESCE(tot_gm_before,0) - COALESCE(tot_gm,0) + IF($eRetur, 0, COALESCE(tambah,0)) + IF($eROIni, -$eRO, 0) + IF($eReturIni, COALESCE(tambah,0), 0) - (COALESCE(ded_alk,0) + COALESCE(ded_fgl,0) + IF($eTutupIni, $eSelisih, 0)),2) saldo_akhir, IF($eROAwal AND NOT $eReturAwal, 1, 0) ro_lalu, IF($eRoSaja, 1, 0) ri_belum from (select a.pono, a.bpbno_int, a.bpbdate, b.supplier, buyer, curr, round(if(a.curr = 'IDR', (sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100))), (round(sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100)),4) * rate)),2) saldo_awal, 0 tambah, round(sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100)),4) nilai_asli, MAX(a.bppbno) bppbno, MAX(rt.rate) rate_doc, 'BPB' jenis from bpb a 
+                $sql = mysqli_query($conn2,"SELECT pono, bpbno_int, bpbdate, supplier, buyer,no_req, tgl_req, no_dn, tgl_dn, curr, COALESCE(nilai_asli,0) nilai_asli, COALESCE(rate_doc,1) rate_doc, IF($eRetur, COALESCE(ro.asli,0), 0) nilai_asli_ro, IF($eRetur, COALESCE(ro.rate_ro,0), 0) rate_ro, IF($eRetur, COALESCE(ro.no_ro,'-'), '-') no_ro, IF($eRetur, COALESCE(ro.tgl_ro,'-'), '-') tgl_ro, round($eSaldoAwal - COALESCE(ded_alk_bfr,0) - COALESCE(tot_gm_before,0),2) saldo_awal, IF($eRetur, 0, COALESCE(tambah,0)) tambah, IF($eROIni, -$eRO, 0) tambah_retur, IF($eReturIni, COALESCE(tambah,0), 0) ded_retur, COALESCE(ded_alk,0) ded_alk, alk_doc, alk_date, COALESCE(tot_gm,0) ded_gm, round(COALESCE(ded_fgl,0) + IF($eTutupIni, $eSelisih, 0),2) ded_fgl, round($eSaldoAwal - COALESCE(ded_alk_bfr,0)  - COALESCE(tot_gm_before,0) - COALESCE(tot_gm,0) + IF($eRetur, 0, COALESCE(tambah,0)) + IF($eROIni, -$eRO, 0) + IF($eReturIni, COALESCE(tambah,0), 0) - (COALESCE(ded_alk,0) + COALESCE(ded_fgl,0) + IF($eTutupIni, $eSelisih, 0)),2) saldo_akhir, IF($eROAwal AND NOT $eReturAwal, 1, 0) ro_lalu, IF($eRoSaja, 1, 0) ri_belum from (select a.pono, a.bpbno_int, a.bpbdate, b.supplier, buyer, curr, round(if(a.curr = 'IDR', (sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100))), (round(sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100)),4) * rate)),2) saldo_awal, 0 tambah, round(sum((qty - COALESCE(qty_reject,0)) * price) + (sum((qty - COALESCE(qty_reject,0)) * price) * (ph.ppn/ 100)),4) nilai_asli, MAX(a.bppbno) bppbno, MAX(rt.rate) rate_doc, 'BPB' jenis from bpb a 
                     inner join mastersupplier b on b.id_supplier = a.id_supplier 
                     left join (select id_jo,kpno,styleno, b.supplier buyer from act_costing ac inner join so on ac.id=so.id_cost 
                         inner join jo_det jod on so.id=jod.id_so inner join mastersupplier b on b.id_supplier = ac.id_buyer  group by id_jo) c on c. id_jo = a.id_jo 
@@ -635,7 +690,7 @@ $OR_FX_BPB = "'" . implode("','", $OR_FX_ARR) . "'";
                     where phd.tipe_com = 'Buyer' and x.cancel = 'N' and x.bppbno_int LIKE '%/RO/%' and x.bppbdate >= '2026-10-01' and x.bppbdate <= '$end_date' and ri.bppbno is null
                     GROUP BY x.bppbno) a 
                 LEFT JOIN
-                (select no_bpb,curr_alk,curr_bpb,sum(if(curr_alk = curr_bpb,total_alk,total_alk2)) ded_alk, sum(COALESCE(fgl_fix, if(curr_alk = 'IDR' and curr_bpb = 'IDR',0,(tot_dn - total_alk2)))) ded_fgl from (select no_bpb, curr_alk, curr_bpb, total_alk,total_alk2,tot_dn,fgl_fix from (SELECT DISTINCT g.no_alk,g.tgl_alk, c.nm_memo no_bpb, g.curr curr_alk, h.curr curr_bpb, g.rate, IF(h.curr != 'IDR',(c.value * rate),value) tot_dn,c.amount amount_dn,(c.amount * g.rate) total_alk2,if(f.amount > c.amount,IF(e.from_curr = 'USD',(c.value * rate),c.value),(f.amount * rate)) total_alk, f.amount amount, IF(c.nm_memo IN ($OR_FX_BPB), ROUND(IF(f.amount > c.amount, c.amount, f.amount) * (COALESCE((select mr.rate from masterrate mr where mr.v_codecurr = 'PAJAK' and mr.curr = h.curr and mr.tanggal = h.bpbdate limit 1), g.rate) - g.rate), 2), NULL) fgl_fix from (select id,no_dn,SUM(value) value, SUM(amount) amount,nm_memo from tbl_debitnote_det where nm_memo != '' and id_memo_det = '' GROUP BY no_dn,nm_memo) c INNER JOIN tbl_debitnote_h e on e.no_dn = c.no_dn INNER JOIN (select * from tbl_alokasi_detail where coa in (" . orCoaBpbSql() . ")) f on f.no_ref = e.no_dn INNER JOIN tbl_alokasi g on g.no_alk = f.no_alk INNER JOIN (select bpbno_int,curr,min(bpbdate) bpbdate from bpb a inner join po_header b on b.pono = a.pono INNER JOIN po_header_draft c on c.id = b.id_draft where c.tipe_com = 'Buyer' and bpbdate >= '2024-10-01' GROUP BY bpbno_int) h on h.bpbno_int = c.nm_memo where g.tgl_alk BETWEEN '$start_date' and '$end_date' and g.status != 'Cancel' and c.nm_memo is not null  order by c.nm_memo asc) a) a GROUP BY no_bpb) b on b.no_bpb = a.bpbno_int
+                (select no_bpb,curr_alk,curr_bpb,GROUP_CONCAT(DISTINCT no_alk ORDER BY no_alk SEPARATOR ', ') alk_doc, MIN(tgl_alk) alk_date, sum(if(curr_alk = curr_bpb,total_alk,total_alk2)) ded_alk, sum(COALESCE(fgl_fix, if(curr_alk = 'IDR' and curr_bpb = 'IDR',0,(tot_dn - total_alk2)))) ded_fgl from (select no_bpb, curr_alk, curr_bpb, no_alk, tgl_alk, total_alk,total_alk2,tot_dn,fgl_fix from (SELECT DISTINCT g.no_alk,g.tgl_alk, c.nm_memo no_bpb, g.curr curr_alk, h.curr curr_bpb, g.rate, IF(h.curr != 'IDR',(c.value * rate),value) tot_dn,c.amount amount_dn,(c.amount * g.rate) total_alk2,if(f.amount > c.amount,IF(e.from_curr = 'USD',(c.value * rate),c.value),(f.amount * rate)) total_alk, f.amount amount, IF(c.nm_memo IN ($OR_FX_BPB), ROUND(IF(f.amount > c.amount, c.amount, f.amount) * (COALESCE((select mr.rate from masterrate mr where mr.v_codecurr = 'PAJAK' and mr.curr = h.curr and mr.tanggal = h.bpbdate limit 1), g.rate) - g.rate), 2), NULL) fgl_fix from (select id,no_dn,SUM(value) value, SUM(amount) amount,nm_memo from tbl_debitnote_det where nm_memo != '' and id_memo_det = '' GROUP BY no_dn,nm_memo) c INNER JOIN tbl_debitnote_h e on e.no_dn = c.no_dn INNER JOIN (select * from tbl_alokasi_detail where coa in (" . orCoaBpbSql() . ")) f on f.no_ref = e.no_dn INNER JOIN tbl_alokasi g on g.no_alk = f.no_alk INNER JOIN (select bpbno_int,curr,min(bpbdate) bpbdate from bpb a inner join po_header b on b.pono = a.pono INNER JOIN po_header_draft c on c.id = b.id_draft where c.tipe_com = 'Buyer' and bpbdate >= '2024-10-01' GROUP BY bpbno_int) h on h.bpbno_int = c.nm_memo where g.tgl_alk BETWEEN '$start_date' and '$end_date' and g.status != 'Cancel' and c.nm_memo is not null  order by c.nm_memo asc) a) a GROUP BY no_bpb) b on b.no_bpb = a.bpbno_int
                 LEFT JOIN
                 (select no_bpb no_bpb_bfr, (ded_alk + ded_fgl) ded_alk_bfr from (select no_bpb,curr_alk,curr_bpb,sum(if(curr_alk = curr_bpb,total_alk,total_alk2)) ded_alk, sum(COALESCE(fgl_fix, if(curr_alk = 'IDR' and curr_bpb = 'IDR',0,(tot_dn - total_alk2)))) ded_fgl from (select no_bpb, curr_alk, curr_bpb, total_alk,total_alk2,tot_dn,fgl_fix from (SELECT DISTINCT g.no_alk,g.tgl_alk, c.nm_memo no_bpb, g.curr curr_alk, h.curr curr_bpb, g.rate, IF(h.curr != 'IDR',(c.value * rate),value) tot_dn,c.amount amount_dn,(c.amount * g.rate) total_alk2,if(f.amount > c.amount,IF(e.from_curr = 'USD',(c.value * rate),c.value),(f.amount * rate)) total_alk, f.amount amount, IF(c.nm_memo IN ($OR_FX_BPB), ROUND(IF(f.amount > c.amount, c.amount, f.amount) * (COALESCE((select mr.rate from masterrate mr where mr.v_codecurr = 'PAJAK' and mr.curr = h.curr and mr.tanggal = h.bpbdate limit 1), g.rate) - g.rate), 2), NULL) fgl_fix from (select id,no_dn,SUM(value) value, SUM(amount) amount,nm_memo from tbl_debitnote_det where nm_memo != '' and id_memo_det = '' GROUP BY no_dn,nm_memo) c INNER JOIN tbl_debitnote_h e on e.no_dn = c.no_dn INNER JOIN (select * from tbl_alokasi_detail where coa in (" . orCoaBpbSql() . ")) f on f.no_ref = e.no_dn INNER JOIN tbl_alokasi g on g.no_alk = f.no_alk INNER JOIN (select bpbno_int,curr,min(bpbdate) bpbdate from bpb a inner join po_header b on b.pono = a.pono INNER JOIN po_header_draft c on c.id = b.id_draft where c.tipe_com = 'Buyer' and bpbdate >= '2024-10-01' GROUP BY bpbno_int) h on h.bpbno_int = c.nm_memo where g.tgl_alk < '$start_date' and g.status != 'Cancel' and c.nm_memo is not null  order by c.nm_memo asc) a) a GROUP BY no_bpb) a) c on c.no_bpb_bfr = a.bpbno_int
                 LEFT JOIN
@@ -803,6 +858,18 @@ while($row2 = mysqli_fetch_array($sql)){
     $gm_ocy     = orOcy($cr, $kurs, $ded_gm);
     $end_ocy    = orOcy($cr, $kurs, $saldo_akhir);
 
+    /* Dua kolom baru di grup Deduction (ALK): nomor & tanggal alokasinya.
+       Satu BPB bisa dilunasi lebih dari satu ALK - nomornya ditulis berurutan
+       dipisah koma, tanggalnya diambil yang paling awal. Kalau potongannya
+       memang nol, keduanya strip supaya tidak ada nomor menggantung tanpa angka. */
+    $alk_doc  = (isset($row2['alk_doc'])  && $row2['alk_doc']  !== null && $row2['alk_doc']  !== '') ? $row2['alk_doc']  : '-';
+    $alk_date = (isset($row2['alk_date']) && $row2['alk_date'] !== null && $row2['alk_date'] !== '') ? $row2['alk_date'] : '-';
+    if ($ded_alk == 0) { $alk_doc = '-'; $alk_date = '-'; }
+    $alk_doc_esc = htmlspecialchars($alk_doc, ENT_QUOTES);
+    $alk_doc_sel = ($alk_doc === '-') ? '-'
+                 : '<a href="#" class="or-alk" data-alk="' . $alk_doc_esc . '">' . $alk_doc_esc . '</a>';
+    $alk_date_sel = ($alk_date === '-') ? '-' : date('d-M-Y', strtotime($alk_date));
+
     /* Baris retur punya saldo awal & Addition 0 - angkanya ada di dua kolom
        retur. Tanpa dua syarat tambahan ini barisnya ikut tersembunyi. */
     if ($saldo_awal == 0 && $tambah == 0 && $tambah_retur == 0 && $ded_retur == 0) {
@@ -826,6 +893,8 @@ while($row2 = mysqli_fetch_array($sql)){
         . '<td style="text-align:left;">'.$no_ri_tampil.'</td>'
         . '<td>'.($tgl_ri_tampil == '-' ? '-' : date("d-M-Y", strtotime($tgl_ri_tampil))).'</td>'
         . orGrup($cr, $dedret_ocy, $ded_retur)
+        . '<td style="text-align:left;">'.$alk_doc_sel.'</td>'
+        . '<td>'.$alk_date_sel.'</td>'
         . orGrup($cr, $alk_ocy, $ded_alk)
         . orGrup($cr, $gm_ocy, $ded_gm)
         . orGrup('IDR', $ded_fgl, $ded_fgl)
@@ -856,6 +925,7 @@ $baris_total = ' <tr >
 . orGrupTotal($ttl_add_ret)
 . '<th></th><th></th>'
 . orGrupTotal($ttl_ded_ret)
+. '<th></th><th></th>'
 . orGrupTotal($ttl_ded)
 . orGrupTotal($ttl_mj)
 . orGrupTotal($ttl_for)
@@ -1325,6 +1395,52 @@ $(document).ready(function () {
 <!--<script src="//netdna.bootstrapcdn.com/bootstrap/3.2.0/js/bootstrap.min.js"></script>
     <script src="//code.jquery.com/jquery-1.11.1.min.js"></script>-->
 
+<!-- ===================================================================
+     Modal "Allocation Journal" - akun jasa 1.34.71.
+     Nomor ALK di dalam kolom Deduction (ALK) diklik -> seluruh jurnal
+     alokasi itu ditampilkan apa adanya, baris COA yang sedang dibuka
+     disorot kuning. Isinya dirakit ajx_or_jurnal_alk.php.
+     Diminta pemakai 29 Des 2026.
+     =================================================================== -->
+<div class="modal fade" id="modalAlk" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fa fa-list-alt"></i> Allocation Journal</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+          <span class="fa fa-times"></span></button>
+      </div>
+      <div class="modal-body" id="isiModalAlk">
+        <div class="p-4 text-center text-muted">Loading...</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-sm btn-secondary" data-dismiss="modal">
+          <i class="fa fa-times"></i> Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+/* COA yang sedang dibuka - dipakai modal untuk menyorot baris jurnalnya. */
+var OR_COA_AKTIF = <?php echo json_encode(isset($_POST['coa_number']) ? $_POST['coa_number'] : ''); ?>;
+
+/* Dipasang ke document (event delegation), BUKAN langsung ke tautannya:
+   tabel ini DataTables, jadi barisnya digambar ulang tiap ganti halaman
+   dan pengikat yang menempel langsung akan lepas diam-diam. */
+$(document).on('click', 'a.or-alk', function (e) {
+    e.preventDefault();
+    var alk = $(this).data('alk');
+    $('#isiModalAlk').html('<div class="p-4 text-center text-muted">Loading...</div>');
+    $('#modalAlk').modal('show');
+    $.post('ajx_or_jurnal_alk.php', { no_journal: alk, coa: OR_COA_AKTIF })
+     .done(function (html) { $('#isiModalAlk').html(html); })
+     .fail(function () {
+        $('#isiModalAlk').html('<div class="p-4 text-center text-danger">Failed to load the journal.</div>');
+     });
+});
+$('#modalAlk').on('show.bs.modal', function () { $('body').addClass('alk-open'); })
+              .on('hidden.bs.modal', function () { $('body').removeClass('alk-open'); });
+</script>
 </body>
 
 </html>
