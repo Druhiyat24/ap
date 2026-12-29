@@ -302,15 +302,27 @@ $saldo_ = $saldoawal * $rates;
      $saldoswal = isset($rowswl2['saldoawal']) ? $rowswl2['saldoawal'] : 0;
 
 
-     $sql = mysqli_query($conn1," SELECT '',q1.date,q1.doc_num,q1.curr,q1.deskripsi,q1.credit,q1.debit, (@runtot :=@runtot + q1.debit - q1.credit) AS saldo_akhir
+     $sql = mysqli_query($conn1," SELECT '',q1.date,q1.doc_num,q1.curr,q1.deskripsi,q1.credit,q1.debit,q1.id_cash_flow, (@runtot :=@runtot + q1.debit - q1.credit) AS saldo_akhir
 FROM
-   (select transaksi_date as date, no_doc as doc_num,deskripsi,debit,credit,curr from c_report_pettycash where akun = '$accountid' and transaksi_date between '$start_date' and '$end_date' and status != 'Cancel') AS q1 JOIN
+   (select transaksi_date as date, no_doc as doc_num,deskripsi,debit,credit,curr,id_cash_flow from c_report_pettycash where akun = '$accountid' and transaksi_date between '$start_date' and '$end_date' and status != 'Cancel') AS q1 JOIN
      (SELECT @runtot:= $saldoswal) runtot ");
     }
 
 
 
+   // Kolom Category = kategori cash flow transaksinya (c_report_pettycash.id_cash_flow
+   // -> master_cash_flow, master yang sama dgn pilihan "Cash Flow Category" di Petty
+   // Cash In/Out). Cara & sumbernya PERSIS sama dgn kolom Category di bankreport.php.
+   // Transaksi yang id_cash_flow-nya kosong ditandai "(no category)" - transaksi itu
+   // TIDAK ikut terhitung di Cash Flow Realisation, jadi harus kelihatan di sini.
+   $cfNama = array();
+   $qcf = mysqli_query($conn1, "select id, show_subcategory from master_cash_flow");
+   while ($qcf && ($rcf = mysqli_fetch_assoc($qcf))) { $cfNama[(int) $rcf['id']] = $rcf['show_subcategory']; }
+
    while($row = mysqli_fetch_array($sql)){
+    $idcf = $row['id_cash_flow'];
+    $kategori = ($idcf !== null && $idcf !== '' && isset($cfNama[(int) $idcf])) ? htmlspecialchars($cfNama[(int) $idcf]) : '';
+    $kategori_tampil = ($kategori !== '') ? $kategori : '<span style="color:#c0392b;">(no category)</span>';
     $debit = $row['debit'];
     $credit = $row['credit'];
     $datesal = $row['date'];
@@ -349,7 +361,7 @@ $rates2 = $rowyss2['rate'];
             <td value="'.$row['date'].'">'.date("d-M-Y",strtotime($row['date'])).'</td>                            
             <td value = "'.$row['doc_num'].'">'.$row['doc_num'].'</td>
             <td colspan="3" value="'.$row['deskripsi'].'">'.$row['deskripsi'].'</td>
-            <td value=""></td>                            
+            <td style="text-align:left;" value="'.$kategori.'">'.$kategori_tampil.'</td>                            
             <td style="text-align:right;" value = "'.$t_debit.'">'.$t_debit.'</td>
             <td style="text-align:right;" value = "'.$t_credit.'">'.$t_credit.'</td>         
             <td style="text-align:right;" value = "'.$row['saldo_akhir'].'">'.number_format($row['saldo_akhir'],2).'</td>         
@@ -360,7 +372,7 @@ $rates2 = $rowyss2['rate'];
             <td value="'.$row['date'].'">'.date("d-M-Y",strtotime($row['date'])).'</td>                            
             <td value = "'.$row['doc_num'].'">'.$row['doc_num'].'</td>
             <td colspan="3" value="'.$row['deskripsi'].'">'.$row['deskripsi'].'</td>
-            <td value=""></td>                           
+            <td style="text-align:left;" value="'.$kategori.'">'.$kategori_tampil.'</td>                           
             <td style="text-align:right;" value = "'.$t_debit.'">'.$t_debit.'</td>
             <td style="text-align:right;" value = "'.$t_credit.'">'.$t_credit.'</td>         
             <td style="text-align:right;" value = "'.$row['saldo_akhir'].'">'.number_format($row['saldo_akhir'],2).'</td>  
