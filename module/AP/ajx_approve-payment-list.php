@@ -6,12 +6,14 @@ header('Content-Type: application/json');
 // approve-payment-list-second.php (lewat parameter stage), sama seperti
 // ajx_approve-payment-voucher-ap.php dipakai bareng oleh first/second approval
 // kontrabon - bedanya cuma status PL yang jadi syarat tampil di masing-masing tahap.
+// Jumlah PV dihitung per PV (distinct), karena satu PV bisa tersimpan beberapa
+// baris di pv_payment_list_det (dipecah per profit center).
 
 $stage = isset($_POST['stage']) ? $_POST['stage'] : 'first';
 $targetStatus = $stage === 'second' ? 'FIRST APPROVED' : 'Draft';
 
 $sql = mysqli_query($conn2, "select pl_number, pl_date, deskripsi, created_by, created_date,
-    (select count(*) from pv_payment_list_det d where d.pl_number = h.pl_number and d.status != 'Cancel') as jumlah_pv
+    (select count(distinct d.type_pv, d.no_kbon) from pv_payment_list_det d where d.pl_number = h.pl_number and d.status != 'Cancel') as jumlah_pv
     from pv_payment_list_h h
     where h.status = '" . mysqli_real_escape_string($conn2, $targetStatus) . "'
     order by h.created_date asc");

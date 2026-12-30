@@ -3,7 +3,14 @@ include '../../conn/conn.php';
 
 $pl_number = isset($_POST['pl_number']) ? $_POST['pl_number'] : null;
 
-$sql = mysqli_query($conn2, "select type_pv, no_kbon, tgl_kbon, nama_supp, curr, total, deskripsi from pv_payment_list_det where pl_number = '" . mysqli_real_escape_string($conn2, $pl_number) . "' and status != 'Cancel' order by id asc");
+// Satu PV bisa tersimpan beberapa baris (dipecah per profit center, mis. NAG & NAK).
+// Di modal approval cukup satu baris per PV, totalnya dijumlah.
+$sql = mysqli_query($conn2, "select type_pv, no_kbon, min(tgl_kbon) tgl_kbon, min(nama_supp) nama_supp, curr,
+        sum(total) total, group_concat(distinct nullif(deskripsi,'') separator '; ') deskripsi
+    from pv_payment_list_det
+    where pl_number = '" . mysqli_real_escape_string($conn2, $pl_number) . "' and status != 'Cancel'
+    group by type_pv, no_kbon, curr
+    order by min(id) asc");
 
 $rows   = [];
 $totals = [];
