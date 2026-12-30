@@ -190,9 +190,7 @@ select * from total_bpjs_ks) a";
     // ========================================================================
     $sql = "WITH thr AS (
     SELECT $pc_erp id_pc, $pc_nama profit_center, b.no_cc, b.cc_name, b.group2,
-           SUM(ROUND(COALESCE(t.thr,0),2)
-             + ROUND(COALESCE(t.adj_level,0),2)
-             + ROUND(COALESCE(t.adj_resign,0),2)) net
+           SUM(ROUND(COALESCE(t.thr,0),2)) net
     FROM thr_jurnals t
     LEFT  JOIN employee_atribut ea ON ea.enroll_id = t.enroll_id
     INNER JOIN b_master_cc      b  ON b.no_cc      = t.sub_dept_id
