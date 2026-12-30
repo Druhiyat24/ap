@@ -336,6 +336,11 @@ input.mjh-tot-val:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2p
                     <button type="button" class="mjh-tab" id="mjh_tab_bpjs_kry" data-mjh-pane="bpjs_kry" hidden>
                         BPJS Detail (Employee) <span class="mjh-pill" id="mjh_bpjs_kry_count">0 rows</span>
                     </button>
+                    <!-- Hanya untuk THR: data per karyawan di balik baris jurnalnya.
+                         Bukan bagian jurnal - tidak ikut tersimpan. -->
+                    <button type="button" class="mjh-tab" id="mjh_tab_thr" data-mjh-pane="thr" hidden>
+                        THR Detail <span class="mjh-pill" id="mjh_thr_count">0 rows</span>
+                    </button>
                 </div>
                 <div class="mjh-tools" id="mjh_tools">
                     <button type="button" class="app-btn app-btn-success mjh-xls" id="mjh_bpjs_export" hidden>
@@ -487,6 +492,47 @@ input.mjh-tot-val:focus-visible { outline: 2px solid #3b82f6; outline-offset: 2p
                 <div class="mjh-tbl-foot" id="mjh_bpjs_kry_foot"></div>
             </div>
 
+            <!-- ============ THR Detail (hanya tipe THR) ============
+                 Satu baris = satu karyawan. Journal Amount dijumlah per sub
+                 dept = baris jurnal THR. Query bersama jurnalnya:
+                 thr_detail_lib.php. Kolom mengikuti lembar "THR HRIS" di
+                 template Accounting. -->
+            <div class="mjh-pane" data-mjh-pane="thr">
+                <p class="mjh-note">
+                    Supporting data behind the THR accrual journal lines - one row per employee.
+                    Not part of the journal; it is never saved.
+                    Journal Amount = Accrual THR + Adj Level + Adj Resign; summed per sub department it gives the journal line.
+                </p>
+                <div class="mjh-tbl-wrap">
+                    <table id="table-thr-detail" class="table table-hover table-sm mjh-tbl">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>NIK</th>
+                                <th>Name</th>
+                                <th>Sub Dept</th>
+                                <th>Sub Dept Name</th>
+                                <th>Profit Center</th>
+                                <th>Join Date</th>
+                                <th>Resign Date</th>
+                                <th>Est Work Period</th>
+                                <th>TMK</th>
+                                <th>Est THR</th>
+                                <th>Beg Balance THR</th>
+                                <th>Accrual THR</th>
+                                <th>Adj Level</th>
+                                <th>Adj Resign</th>
+                                <th>End Balance THR</th>
+                                <th>Journal Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="mjh-tbl-foot" id="mjh_thr_foot"></div>
+            </div>
+
             <!-- ============ Ringkasan saldo ============ -->
             <div class="mjh-sec-head mt-4">
                 <h6 class="mjh-sec-title">Balance Summary</h6>
@@ -578,7 +624,8 @@ document.addEventListener('DOMContentLoaded', function () {
             { sel: '#table-hris',            pane: 'main',     foot: '#mjh_foot',          pill: '#mjh_count' },
             { sel: '#table-hris-rev',        pane: 'rev',      foot: '#mjh_rev_foot',      pill: '#mjh_rev_count' },
             { sel: '#table-bpjs-detail',     pane: 'bpjs',     foot: '#mjh_bpjs_foot',     pill: '#mjh_bpjs_count' },
-            { sel: '#table-bpjs-detail-kry', pane: 'bpjs_kry', foot: '#mjh_bpjs_kry_foot', pill: '#mjh_bpjs_kry_count' }
+            { sel: '#table-bpjs-detail-kry', pane: 'bpjs_kry', foot: '#mjh_bpjs_kry_foot', pill: '#mjh_bpjs_kry_count' },
+            { sel: '#table-thr-detail',      pane: 'thr',      foot: '#mjh_thr_foot',      pill: '#mjh_thr_count' }
         ];
 
         function dt(sel) {

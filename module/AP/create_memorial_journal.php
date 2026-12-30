@@ -1769,14 +1769,17 @@ function mjhPilihTab(nama) {
     if (nama === 'main' && typeof datatable !== 'undefined' && datatable) {
         datatable.columns.adjust();
     }
+    if (nama === 'thr' && typeof thrtable !== 'undefined' && thrtable) {
+        thrtable.columns.adjust();
+    }
 
     // Kotak Search dipakai bersama, jadi petunjuknya ikut tab yang terbuka -
-    // di tab BPJS yang dicari orang adalah nama/NIK karyawan, bukan COA.
-    $('#mjh_search').attr('placeholder', (nama === 'bpjs' || nama === 'bpjs_kry')
+    // di tab BPJS/THR yang dicari orang adalah nama/NIK karyawan, bukan COA.
+    $('#mjh_search').attr('placeholder', (nama === 'bpjs' || nama === 'bpjs_kry' || nama === 'thr')
         ? 'Search name / NIK / department...'
         : 'Search COA / cost center / desc...');
 
-    // Tombol Export hanya ada di tab BPJS Detail.
+    // Tombol Export hanya ada di tab BPJS Detail & THR Detail.
     if (typeof mjhSyncTombolXls === 'function') { mjhSyncTombolXls(); }
 }
 
@@ -1838,6 +1841,7 @@ function syncHrisSource() {
         $hint.removeClass('is-on is-accrual').empty();
         syncTabelPembalik();
         syncTabelBpjs();
+        syncTabelThr();
         return;
     }
 
@@ -1873,6 +1877,7 @@ function syncHrisSource() {
 
     syncTabelPembalik();
     syncTabelBpjs();
+    syncTabelThr();
 }
 
 // SENGAJA tidak menarik ulang data di sini — penarikan tetap lewat tombol
@@ -2170,8 +2175,12 @@ $(function () {
             Swal.fire('Information', 'Please choose a Period Filter first.', 'info');
             return;
         }
-        // Tombolnya satu, dipakai bersama - yang diekspor selalu sisi milik tab
+        // Tombolnya satu, dipakai bersama - yang diekspor selalu milik tab
         // yang sedang terbuka.
+        if ($('.mjh-pane.is-on').data('mjh-pane') === 'thr') {
+            window.location = 'memorial_journal/ekspor_thr_detail.php?hris_date=' + encodeURIComponent(periode);
+            return;
+        }
         var sisi = bpjsTabAktif() === 'bpjs_kry' ? 'karyawan' : 'perusahaan';
         window.location = 'memorial_journal/ekspor_bpjs_detail.php?hris_date=' + encodeURIComponent(periode)
                         + '&sisi=' + sisi;
@@ -2202,11 +2211,13 @@ function syncTabelBpjs() {
     mjhSyncTombolXls();
 }
 
-// Tombol Export hanya masuk akal kalau salah satu tab BPJS Detail sedang
+// Tombol Export hanya masuk akal kalau tab BPJS Detail / THR Detail sedang
 // terbuka DAN tabelnya memang ada isinya.
 function mjhSyncTombolXls() {
-    var tab    = typeof bpjsTabAktif === 'function' ? bpjsTabAktif() : '';
-    var api    = tab === 'bpjs_kry' ? bpjskrytable : (tab === 'bpjs' ? bpjstable : null);
+    var tab    = $('.mjh-pane.is-on').data('mjh-pane');
+    var api    = tab === 'bpjs_kry' ? bpjskrytable
+               : tab === 'bpjs'     ? bpjstable
+               : tab === 'thr'      ? thrtable : null;
     var adaIsi = api ? api.rows().count() > 0 : false;
     $('#mjh_bpjs_export').prop('hidden', !adaIsi);
 }
@@ -2241,6 +2252,107 @@ function muatBpjsDetail() {
     }, 'json');
 }
 
+// ============ Tabel kelima: THR Detail ============
+// Data per karyawan di balik baris jurnal THR (CMJ004). Bukan bagian jurnal:
+// tidak ikut tersimpan, hanya dilihat & diekspor. Ditarik lewat tombol Search,
+// hanya kalau tipenya THR (lihat ajx_get_detail_thr.php).
+let thrtable;
+
+function thrUang(data) {
+    return (parseFloat(data || 0)).toLocaleString('en-US', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+}
+
+// 'YYYY-MM-DD...' -> 'DD-MM-YYYY'
+function thrTgl(data) {
+    if (!data) { return ''; }
+    var p = String(data).substr(0, 10).split('-');
+    return p.length === 3 ? p[2] + '-' + p[1] + '-' + p[0] : data;
+}
+
+$(function () {
+    if (!$('#table-thr-detail').length) { return; }
+
+    thrtable = $('#table-thr-detail').DataTable({
+        ordering: false,
+        paging: true,
+        pageLength: 10,
+        lengthMenu: [10, 25, 50, 100],
+        searching: true,
+        info: true,
+        autoWidth: false,
+        data: [],
+        language: { emptyTable: 'No data available in table' },
+        columns: [
+            { data: 'enroll_id' },
+            { data: 'nik' },
+            { data: 'nama' },
+            { data: 'no_cc' },
+            { data: 'cc_name' },
+            { data: 'profit_center' },
+            { data: 'join_date', render: thrTgl },
+            { data: 'tanggal_resign', render: thrTgl },
+            { data: 'est_bulan_thr', className: 'text-right' },
+            { data: 'tmk', className: 'text-right', render: thrUang },
+            { data: 'est_thr', className: 'text-right', render: thrUang },
+            { data: 'beg_thr', className: 'text-right', render: thrUang },
+            { data: 'thr', className: 'text-right', render: thrUang },
+            { data: 'adj_level', className: 'text-right', render: thrUang },
+            { data: 'adj_resign', className: 'text-right', render: thrUang },
+            { data: 'end_beg_thr', className: 'text-right', render: thrUang },
+            { data: 'net', className: 'text-right', render: thrUang }
+        ]
+    });
+
+    syncTabelThr();
+});
+
+function hrisTipeThr() {
+    return $('#mj_type2').val() === 'CMJ004';
+}
+
+// Tab THR Detail ikut muncul/hilang mengikuti Type.
+function syncTabelThr() {
+    var thr = hrisTipeThr();
+
+    $('#mjh_tab_thr').prop('hidden', !thr);
+
+    if (!thr) {
+        // Tab yang sedang dibuka menghilang -> kembali ke tab pertama.
+        if ($('.mjh-pane.is-on').data('mjh-pane') === 'thr') { mjhPilihTab('main'); }
+        if (thrtable) { thrtable.clear().draw(); }
+    }
+
+    mjhSyncTombolXls();
+}
+
+// Menarik data rinci THR. Dipanggil tombol Search, bersama tabel jurnalnya.
+function muatThrDetail() {
+    if (!thrtable) { return; }
+
+    if (!hrisTipeThr()) {
+        thrtable.clear().draw();
+        mjhSyncTombolXls();
+        return;
+    }
+
+    $.post('memorial_journal/ajx_get_detail_thr.php',
+           { hris_date: hrisPeriodeSql() },
+           function (res) {
+        thrtable.clear().rows.add((res && res.data) ? res.data : []).draw();
+
+        // Lebar kolom hanya bisa diukur kalau tabnya sedang tampil.
+        if ($('.mjh-pane.is-on').data('mjh-pane') === 'thr') { thrtable.columns.adjust(); }
+        mjhSyncTombolXls();
+
+        if (res && res.error) {
+            Swal.fire('Information', 'THR detail could not be read: ' + res.error, 'warning');
+        }
+    }, 'json');
+}
+
 function dataTableReload() {
 
       datatable.ajax.reload(function() {
@@ -2251,6 +2363,7 @@ function dataTableReload() {
 
       // Satu tombol Search menarik keduanya: baris jurnal dan data pendukungnya.
       muatBpjsDetail();
+      muatThrDetail();
 
     }
 

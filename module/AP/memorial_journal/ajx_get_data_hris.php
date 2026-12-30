@@ -1,6 +1,7 @@
 <?php
 include "../../../conn/conn.php";
 require_once __DIR__ . '/bpjs_detail_lib.php';
+require_once __DIR__ . '/thr_detail_lib.php';
 require_once __DIR__ . '/mj_pc_lib.php';
 
 /* ================= INPUT ================= */
@@ -187,48 +188,26 @@ select * from total_bpjs_ks) a";
     // DEPFKG08SUB002 DRIVER, Rp 220.683,33; Okt 2026 tidak ada sama sekali.
     // Sebelum ini baris itu masuk jurnal lewat COA 1.34.99 - lihat riwayat
     // berkas kalau perlu aturan lamanya.
+    //
+    // ------------------------------------------------------------------------
+    // RUMUS & SARINGAN DI ATAS SEKARANG ADA DI thr_detail_lib.php (30 Des 2026)
+    // Data per karyawan dipakai juga oleh tab "THR Detail" & Excel-nya, jadi
+    // querynya disimpan di satu tempat. Di sini tinggal dijumlah per sub dept.
     // ========================================================================
+    $thr_sql = thr_detail_sql($conn3, $tgl_hris);
     $sql = "WITH thr AS (
-    SELECT $pc_erp id_pc, $pc_nama profit_center, b.no_cc, b.cc_name, b.group2,
-           SUM(ROUND(COALESCE(t.thr,0),2)
-             + ROUND(COALESCE(t.adj_level,0),2)
-             + ROUND(COALESCE(t.adj_resign,0),2)) net
-    FROM thr_jurnals t
-    LEFT  JOIN employee_atribut ea ON ea.enroll_id = t.enroll_id
-    INNER JOIN b_master_cc      b  ON b.no_cc      = t.sub_dept_id
-    LEFT  JOIN mastercoa_v2     cu ON cu.no_coa    = TRIM(b.coa_gaji)
-    WHERE CONCAT(t.periode_tahun,'-',LPAD(t.periode_bulan,2,'0')) = DATE_FORMAT('$tgl_hris','%Y-%m')
-      AND (ea.join_date IS NULL OR ea.join_date <= DATE_FORMAT('$tgl_hris','%Y-%m-25'))
-      /* DEPARTEMEN FKG & TJ TIDAK IKUT - lihat catatan panjang di atas.
-         Diperiksa DUA CARA, dan keduanya harus lolos. Bukan berlebihan:
-         masing-masing menutupi cara gagal yang lain. */
-      /* (1) nomor departemennya - inilah yang disebut pemakai. */
-      AND UPPER(TRIM(b.no_cc)) NOT LIKE 'DEPFKG%'
-      AND UPPER(TRIM(b.no_cc)) NOT LIKE 'DEPTJ%'
-      /* (2) sifat COA upahnya: punya baris di mastercoa_v2 tapi TIDAK punya
-             satu pun flag grup beban = akun neraca (1.34.99 Piutang
-             Lain-lain), artinya upahnya ditagihkan. Yang COA-nya tidak
-             ketemu di master tetap IKUT - lebih baik begitu daripada
-             membuang baris gara-gara master yang belum lengkap. */
-      AND (cu.no_coa IS NULL
-           OR cu.support_gen_adm = 'Y' OR cu.support_prod = 'Y'
-           OR cu.prod = 'Y' OR cu.support_sell = 'Y')
-    GROUP BY b.no_cc, b.id_pc
+    SELECT id_pc, profit_center, no_cc, cc_name, coa_beban, nama_coa_beban, SUM(net) net
+    FROM ($thr_sql) d
+    GROUP BY no_cc, id_pc_hris
 ),
 beban AS (
-    SELECT a.id_pc, a.profit_center, c.no_coa, c.nama_coa, a.no_cc, a.cc_name, a.net,
+    SELECT a.id_pc, a.profit_center, a.coa_beban no_coa, a.nama_coa_beban nama_coa, a.no_cc, a.cc_name, a.net,
            IF(a.net > 0,  a.net, 0) debit,
            IF(a.net < 0, -a.net, 0) credit,
            CONCAT('AKRUAL THR NON STAFF ', UPPER(a.cc_name), ' ',
                   UPPER(DATE_FORMAT('$tgl_hris','%M %Y')), ' (',
                   $lbl_pc_a, ')') deskripsi
     FROM thr a
-    INNER JOIN mastercoa_v2 c ON c.no_coa =
-        CASE a.group2
-            WHEN 'PRODUCTION'                          THEN '5.54.01'
-            WHEN 'SUPPORTING PRODUCTION'               THEN '5.64.01'
-            WHEN 'SUPPORTING SELLING'                  THEN '6.05.01'
-            WHEN 'SUPPORTING GENERAL & ADMINISTRATION' THEN '7.34.01' END
     WHERE a.net <> 0
 ),
 akrual AS (
@@ -252,15 +231,12 @@ order by urut, id_pc, no_cc";
     // ditandai". THR tidak bisa begitu: thr_jurnals milik HRIS dan hanya boleh
     // DIBACA, tidak boleh ditulisi. Jadi catatannya disimpan di sisi ERP,
     // tabel log_jurnal_thr — lihat save_mj_hris.php.
-    $per_thr = date('Y-m-01', strtotime($tgl_hris));
-    $cek_thr = mysqli_query($conn2, "select no_journal from log_jurnal_thr
-                                      where periode = '$per_thr' and status = 'POST' limit 1");
-    $row_thr = $cek_thr ? mysqli_fetch_assoc($cek_thr) : null;
-    if ($row_thr) {
+    $no_thr = thr_sudah_dijurnal($conn2, $tgl_hris);
+    if ($no_thr !== '') {
         echo json_encode([
             "data" => [],
-            "info" => "Period " . date('F Y', strtotime($per_thr))
-                    . " has already been journalised as " . $row_thr['no_journal']
+            "info" => "Period " . date('F Y', strtotime($tgl_hris))
+                    . " has already been journalised as " . $no_thr
                     . ". Cancel that journal first if you need to create it again."
         ]);
         exit;
