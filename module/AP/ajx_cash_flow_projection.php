@@ -668,30 +668,37 @@ if ($cfpMintaSumber) {
 
 /* ---------------------------------------------------------------------------
    6. SIMULASI PINJAMAN - per rekening berstatus Loan, per hari.
-   Penambahan = seluruh uang keluar hari itu di rekening tsb.
-   Pelunasan  = uang masuk hari itu, dibatasi sebesar pinjaman berjalan.
-   Rumusnya diambil apa adanya dari Excel (baris 109 & 111).
+   Rumus sama dgn Financial Statement (fs_monthly, CTE calc): pinjaman baru
+   ada kalau saldo rekening JADI MINUS. Saldo plus = kas, dipakai dulu.
+     akhir hari minus -> penambahan = uang keluar - kas yg masih ada,
+                         pelunasan  = uang masuk
+     akhir hari plus  -> penambahan = 0, pelunasan = pinjaman awal hari itu
+   (Dulu, 30 Des 2026: semua uang keluar = penambahan walau rekening plus,
+   jadi kas tidak pernah berkurang & pinjaman terus bertambah.)
    --------------------------------------------------------------------------- */
 $cfpPinjam = array();
 foreach ($cfpAkun as $cfpK => $cfpA) {
     if (!$cfpA['loan'] || !cfpIkut($cfpA, $cfpPc, $cfpKunciBank)) { continue; }
-    /* Saldo awal rekening pinjaman = SATU angka (manual kalau diisi, kalau
-       tidak hitungan sistem), dibagi dua spt Realisasi Cash Flow (27 Nov 2026):
-       minus -> saldo awal pinjaman, plus -> kas (lihat cfpAwalKas). */
-    $jalan = min(0, $cfpSaldo[$cfpK]['pakai']);
+    /* Saldo rekening utuh (manual kalau diisi, kalau tidak hitungan sistem):
+       plus = kas, minus = pinjaman (lihat cfpAwalKas). */
+    $bal = $cfpSaldo[$cfpK]['pakai'];
     $cfpPinjam[$cfpK] = array();
     foreach ($cfpTanggal as $t) {
         $keluar = 0; $masuk = 0;
         if (isset($cfpGerak[$t][$cfpK])) {
             foreach ($cfpGerak[$t][$cfpK] as $v) { if ($v < 0) { $keluar += $v; } else { $masuk += $v; } }
         }
-        $saldo = $jalan + $keluar;
-        if ($saldo > 0)           { $lunas = 0; }
-        elseif ($masuk > -$saldo) { $lunas = -$saldo; }
-        else                      { $lunas = $masuk; }
-        $cfpPinjam[$cfpK][$t] = array('awal' => $jalan, 'tambah' => $keluar,
-                                      'lunas' => $lunas, 'akhir' => $saldo + $lunas);
-        $jalan = $saldo + $lunas;
+        $balAkhir = $bal + $masuk + $keluar;
+        if ($balAkhir < 0) {
+            $tambah = $keluar + max(0, $bal); // keluar bertanda minus
+            $lunas  = $masuk;
+        } else {
+            $tambah = 0;
+            $lunas  = max(0, -$bal);
+        }
+        $cfpPinjam[$cfpK][$t] = array('awal' => min(0, $bal), 'tambah' => $tambah,
+                                      'lunas' => $lunas, 'akhir' => min(0, $balAkhir));
+        $bal = $balAkhir;
     }
 }
 
