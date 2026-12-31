@@ -80,11 +80,9 @@
       <button type="button" class="btn btn-success btn-sm ml-2" onclick="AddData()">
         <i class="fas fa-plus"></i> Add New
       </button>
-<!-- <a id="btnExportPrepaidTax" target="_blank">
-    <button type="button" class="btn btn-success btn-xs ml-2" style="margin-top: 30px;">
-        <i class="fa fa-file-excel-o" aria-hidden="true" > Excel</i>
-    </button>
-</a> -->
+      <button type="button" class="btn btn-success btn-sm ml-2" onclick="exportExcel()">
+        <i class="fa fa-file-excel-o" aria-hidden="true"></i> Excel
+      </button>
   
 
 </div>
@@ -541,6 +539,15 @@ function dataTableReload() {
   datatable.ajax.reload(()=>{
     datatable.columns.adjust();
   });
+}
+
+// Excel memakai filter yang sedang dipilih, bukan isi tabel, supaya yang
+// ter-ekspor seluruh baris - bukan cuma 10 baris halaman yang kelihatan.
+function exportExcel() {
+  var type_curr = $('#type_curr').val() || 'ALL';
+  var curr      = $('#curr').val() || 'ALL';
+  window.open('ekspor_master_rate.php?type_curr=' + encodeURIComponent(type_curr)
+            + '&curr=' + encodeURIComponent(curr), '_blank');
 }
 
 document.getElementById('btnExportPrepaidTax').addEventListener('click', function(e) {
