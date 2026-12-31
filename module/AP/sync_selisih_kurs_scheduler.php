@@ -51,6 +51,7 @@ $summary = fxSkRunAllAccounts($conn, $conn, $endDate, 'SCHEDULER');
 
 $totalInsert = 0;
 $totalUpdate = 0;
+$totalHapus = 0; // jurnal FX yang selisihnya sudah 0 -> dihapus
 
 foreach ($summary as $acc) {
     if (isset($acc['error'])) {
@@ -64,6 +65,8 @@ foreach ($summary as $acc) {
     foreach ($acc['created'] as $c) {
         if ($c['action'] === 'insert') {
             $totalInsert++;
+        } elseif ($c['action'] === 'delete') {
+            $totalHapus++;
         } else {
             $totalUpdate++;
         }
@@ -71,7 +74,7 @@ foreach ($summary as $acc) {
     }
 }
 
-echo "Bank done. Through $endDate: $totalInsert inserted, $totalUpdate updated.\n";
+echo "Bank done. Through $endDate: $totalInsert inserted, $totalUpdate updated, $totalHapus deleted.\n";
 
 
 // ------------------------------------------------------- selisih kurs AP --

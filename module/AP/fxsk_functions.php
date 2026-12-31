@@ -204,6 +204,13 @@ function fxSkCalcRevaluation($conn, $account, $startDate, $endDate) {
     $seedRate = fxSkNearestRate($conn, date('Y-m-d', strtotime($startDate . ' -1 day')));
     $openingIdr = $runningNative * $seedRate;
 
+    // Jurnal FX yang sudah ada per tanggal - utk tahu tanggal mana yang perlu
+    // di-update, dan tanggal mana yang jurnalnya harus DIHAPUS karena
+    // selisihnya sekarang 0 (kurs HARIAN dikoreksi setelah jurnal dibuat).
+    $fxAda = [];
+    $qFx = mysqli_query($conn, "select transaksi_date, no_doc from b_reportbank where akun = '$accEsc' and no_doc like 'FX/%' and status != 'Cancel' and transaksi_date between '" . mysqli_real_escape_string($conn, $startDate) . "' and '$edEsc'");
+    while ($x = mysqli_fetch_assoc($qFx)) { $fxAda[$x['transaksi_date']] = $x['no_doc']; }
+
     $rows = [];
     $cursor = strtotime($startDate);
     $endTs = strtotime($endDate);
@@ -238,7 +245,11 @@ function fxSkCalcRevaluation($conn, $account, $startDate, $endDate) {
         // SETELAHNYA tetap benar. Yang di-skip cuma pembuatan jurnalnya.
         $openingIdr = $marketIdr;
 
-        if ($selisih == 0) {
+        // Selisih 0: dilewati, KECUALI tanggal ini sudah punya jurnal FX lama -
+        // jurnal itu sudah tidak berlaku dan harus dihapus. Kalau dibiarkan,
+        // selisihnya terhitung 2x (jurnal hari berikutnya sudah pakai kurs baru).
+        $docLama = isset($fxAda[$d]) ? $fxAda[$d] : null;
+        if ($selisih == 0 && !$docLama) {
             continue;
         }
         if (!fxSkIsPeriodOpen($conn, $d)) {
@@ -254,7 +265,7 @@ function fxSkCalcRevaluation($conn, $account, $startDate, $endDate) {
             'market_idr' => round($marketIdr, 2),
             'selisih' => $selisih,
             'has_transaction' => $hasTransaction,
-            'existing_doc' => fxSkFindExistingDoc($conn, $account, $d),
+            'existing_doc' => $docLama,
         ];
     }
 
@@ -335,6 +346,20 @@ function fxSkNextDocNo($conn, $bCode, $profitCenter, $date) {
 // terjadi di tanggal sebelumnya walau belum commit - connection lain tidak
 // akan melihat baris yang belum di-commit ini).
 function fxSkPostOrUpdateJournal($connRead, $connWrite, $account, $bankInfo, $date, $selisih, $existingDoc, $user) {
+    // Selisih sudah 0 -> jurnal lama tanggal ini dihapus dari ketiga tabel
+    // (sama seperti dokumen basi di selisih kurs AP/AR).
+    if ($selisih == 0) {
+        if (!$existingDoc) {
+            return ['doc' => '', 'action' => 'skip'];
+        }
+        $docEsc = mysqli_real_escape_string($connWrite, $existingDoc);
+        $accEsc = mysqli_real_escape_string($connWrite, $account);
+        mysqli_query($connWrite, "delete from b_reportbank where no_doc = '$docEsc' and akun = '$accEsc' and no_doc like 'FX/%'");
+        mysqli_query($connWrite, "delete from tbl_list_journal where no_journal = '$docEsc' and no_journal like 'FX/%'");
+        mysqli_query($connWrite, "delete from tbl_memorial_journal where no_mj = '$docEsc' and no_mj like 'FX/%'");
+        return ['doc' => $existingDoc, 'action' => 'delete'];
+    }
+
     $isGain = $selisih > 0;
     $amount = abs($selisih);
     $createDate = date('Y-m-d H:i:s');

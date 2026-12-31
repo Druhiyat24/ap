@@ -1210,7 +1210,8 @@
 
                     var html = 'Sampai dengan <b>' + res.end_date + '</b>' +
                         '<div style="margin-top:8px"><b>BANK</b> &mdash; ' + res.total_jurnal + ' jurnal (' +
-                        res.total_insert + ' baru, ' + res.total_update + ' update)</div>' +
+                        res.total_insert + ' baru, ' + res.total_update + ' update' +
+                        (res.total_hapus ? ', ' + res.total_hapus + ' deleted' : '') + ')</div>' +
                         (detail ? '<div style="font-size:12px">' + detail + '</div>' : '') +
                         barisBagian('AP (utang usaha)', res.ap) +
                         barisBagian('AR (piutang usaha)', res.ar) +

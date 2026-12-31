@@ -135,7 +135,7 @@ if ($action === 'preview' && $account !== '') {
                                 <td><?= date('d-M-Y', strtotime($c['date'])); ?></td>
                                 <td class="text-end"><?= number_format($c['selisih'], 2); ?></td>
                                 <td><?= htmlspecialchars($c['doc']); ?></td>
-                                <td><?= $c['action'] === 'update' ? 'Update (sudah pernah ada)' : 'Baru'; ?></td>
+                                <td><?= $c['action'] === 'delete' ? 'Deleted (difference is now 0)' : ($c['action'] === 'update' ? 'Update (sudah pernah ada)' : 'Baru'); ?></td>
                             </tr>
                             <?php } ?>
                         </tbody>
@@ -191,8 +191,8 @@ if ($action === 'preview' && $account !== '') {
                             <td class="num"><?= number_format($r['book_idr'], 2); ?></td>
                             <td class="num"><?= number_format($r['market_idr'], 2); ?></td>
                             <td class="num <?= $r['selisih'] < 0 ? 'negative' : ''; ?>"><?= number_format($r['selisih'], 2); ?></td>
-                            <td><?= $r['selisih'] > 0 ? 'Bank In (Debit)' : 'Bank Out (Credit)'; ?></td>
-                            <td><?= $r['existing_doc'] ? 'Update ' . htmlspecialchars($r['existing_doc']) : 'Baru'; ?></td>
+                            <td><?= $r['selisih'] == 0 ? '-' : ($r['selisih'] > 0 ? 'Bank In (Debit)' : 'Bank Out (Credit)'); ?></td>
+                            <td><?= $r['selisih'] == 0 ? 'Delete ' . htmlspecialchars($r['existing_doc']) : ($r['existing_doc'] ? 'Update ' . htmlspecialchars($r['existing_doc']) : 'Baru'); ?></td>
                         </tr>
                         <?php } ?>
                     </tbody>

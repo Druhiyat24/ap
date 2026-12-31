@@ -36,6 +36,7 @@ $summary = fxSkRunAllAccounts($conn1, $conn2, $endDate, $user);
 $totalJurnal = 0;
 $totalInsert = 0;
 $totalUpdate = 0;
+$totalHapus = 0; // jurnal FX yang selisihnya sudah 0 -> dihapus
 $errors = [];
 $perAccount = [];
 
@@ -49,6 +50,8 @@ foreach ($summary as $acc) {
     foreach ($acc['created'] as $c) {
         if ($c['action'] === 'insert') {
             $totalInsert++;
+        } elseif ($c['action'] === 'delete') {
+            $totalHapus++;
         } else {
             $totalUpdate++;
         }
@@ -206,6 +209,7 @@ echo json_encode([
     'total_jurnal' => $totalJurnal,
     'total_insert' => $totalInsert,
     'total_update' => $totalUpdate,
+    'total_hapus'  => $totalHapus,
     'per_account'  => $perAccount,
     'ap'           => $ringkas['ap'],
     'ar'           => $ringkas['ar'],
